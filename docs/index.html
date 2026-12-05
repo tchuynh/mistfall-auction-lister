@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mistfall Auction Lister</title>
+<meta name="description" content="A free, open-source auction house helper for Mistfall Hunter on Windows. Lists your warehouse a little under the suggested price, relists what does not sell, and keeps what you choose.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game tool's home page, a lantern-lit merchant's board in the mist
+   IDEA the auction house itself: a warehouse grid of rarity-ringed items, a ledger of listings beside it
+   PICTURE the warehouse grid drawn large, items lifting off into the listing ledger at a lowered price
+   COLOUR mist-dark slate ground, bone ink, coin gold for prices, holy crimson for what is kept, rarity rings
+   TYPE Cinzel (carved fantasy lettering) + Alegreya Sans
+   LAYOUT laptop: title band over a wide grid-and-ledger scene; phone: title, ledger under grid, buttons */
+:root{color-scheme:dark;--bg:#0f1517;--deep:#0a0f11;--panel:#161e21;--line:#2a3539;--ink:#e9e4d8;--muted:#9aa7a8;--gold:#d9b24c;--gold2:#f0d78c;--red:#c2473c;--purple:#9a6bd6;--blue:#4f8fd8;--green:#5aa864;--gray:#8b8f90}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(1100px 520px at 70% -8%,rgba(217,178,76,.12),transparent 62%),radial-gradient(900px 600px at 5% 30%,rgba(140,175,185,.08),transparent 60%),linear-gradient(180deg,var(--bg),var(--deep))}
+a{color:var(--gold)}
+img{max-width:100%;display:block}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;padding:20px 0}
+.brand{display:flex;align-items:center;gap:10px;font:800 17px/1 Cinzel,Georgia,serif;letter-spacing:.06em;color:var(--gold);text-decoration:none}
+.brand img{width:34px;height:34px}
+nav .links{display:flex;flex-wrap:wrap;gap:6px 22px}
+nav .links a{color:var(--muted);text-decoration:none;font-size:15px}
+nav .links a:hover,nav .links a:focus-visible{color:var(--ink)}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;letter-spacing:-.01em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(36px,6vw,64px);font-weight:800;color:var(--gold2);background:linear-gradient(180deg,#f6ead0,var(--gold) 60%,#a37f2f);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+h2{font-size:clamp(28px,3.6vw,40px);color:var(--gold);margin-bottom:14px}
+h3{font-size:19px;color:var(--ink);margin-bottom:6px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px 40px;align-items:end;padding:26px 0 26px}
+.lede{font-size:clamp(18px,2vw,21px);color:var(--muted);max-width:640px;margin:14px 0 0}
+.cta{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 26px;border-radius:8px;font:700 16px/1 Cinzel,Georgia,serif;letter-spacing:.04em;text-decoration:none;transition:transform .15s,box-shadow .15s}
+.btn:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+.gold{color:#1d1607;background:linear-gradient(180deg,#f3dc93,var(--gold) 60%,#b48a32);box-shadow:0 6px 22px rgba(217,178,76,.25),inset 0 1px 0 rgba(255,255,255,.45)}
+.gold:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(217,178,76,.38)}
+.ghost{color:var(--gold);border:1px solid rgba(217,178,76,.5)}
+.ghost:hover{background:rgba(217,178,76,.08)}
+.note{grid-column:1/-1;color:var(--muted);font-size:14px;margin:0}
+.scene{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel);box-shadow:0 30px 70px rgba(0,0,0,.55)}
+.house{padding:18px;background:linear-gradient(180deg,#1a2326,#121a1c);border-right:1px solid var(--line)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;font-size:14px;color:var(--muted)}
+.bar b{font:700 14px Cinzel,Georgia,serif;color:var(--ink);letter-spacing:.05em}
+.cells{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.cell{position:relative;aspect-ratio:1;border-radius:6px;background:radial-gradient(circle at 50% 42%,#2b3639,#151c1e 70%);box-shadow:inset 0 0 0 2px var(--r,#2a3437),inset 0 0 14px color-mix(in srgb,var(--r,#000) 40%,transparent)}
+.cell i{position:absolute;inset:26%;border-radius:40% 40% 30% 30%;background:linear-gradient(160deg,color-mix(in srgb,var(--r,#555) 55%,#ddd),color-mix(in srgb,var(--r,#333) 70%,#000));opacity:.9}
+.cell.empty i{display:none}
+.cell.up{animation:lift 3.6s ease-in-out infinite;animation-delay:var(--d,0s)}
+.cell.up::after{content:"";position:absolute;inset:-2px;border-radius:7px;border:2px solid var(--gold2);opacity:.85}
+.cell.keep::before{content:"";position:absolute;right:8%;top:6%;width:22%;height:30%;background:var(--gold2);clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%)}
+.cell.x::after{content:"";position:absolute;inset:18%;background:linear-gradient(45deg,transparent 44%,var(--red) 44% 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,var(--red) 44% 56%,transparent 56%)}
+@keyframes lift{0%,70%,100%{transform:none}35%{transform:translateY(-5px)}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:14px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend s{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c)}
+.ledger{padding:18px;display:flex;flex-direction:column;gap:8px;background:linear-gradient(180deg,#151c1f,#10171a)}
+.row{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border-radius:8px;background:#1b2427;border:1px solid var(--line)}
+.row::before{content:"";align-self:stretch;border-radius:2px;background:var(--c)}
+.row .n{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .n small{display:block;color:var(--muted);font-size:13px;font-weight:400}
+.row .p{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row .p del{color:var(--muted);font-size:13px;display:block}
+.row .p b{color:var(--gold2)}
+.row.kept{opacity:.75}
+.row.kept .p b{color:var(--red);font:600 14px "Alegreya Sans",sans-serif}
+.tiny{color:var(--muted);font-size:13px;margin:4px 0 0}
+section{padding:clamp(40px,6vw,76px) 0;border-top:1px solid rgba(255,255,255,.04)}
+.risk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:start;padding:22px 24px;border:1px solid rgba(194,71,60,.55);border-radius:12px;background:linear-gradient(180deg,rgba(194,71,60,.12),rgba(194,71,60,.04))}
+.risk svg{width:44px;height:44px}
+.risk h2{color:#f0b2a8;font-size:clamp(22px,2.6vw,28px);margin-bottom:8px}
+.risk p{margin:0 0 8px}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.card{padding:20px 22px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#172022,#121a1c)}
+.card p{margin:0;color:var(--muted)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:14px}
+td.k{white-space:nowrap;font-weight:700}
+td.k.keep{color:var(--red)}
+td.k.sell{color:var(--gold2)}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:14px}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;align-items:start}
+ol.steps li::before{content:counter(s);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid rgba(217,178,76,.6);color:var(--gold);font:700 17px Cinzel,Georgia,serif}
+ol.steps p{margin:0;color:var(--muted)}
+ol.steps b{color:var(--ink)}
+.shot{border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.5);background:var(--panel)}
+.shot figcaption{padding:10px 14px;font-size:14px;color:var(--muted);border-top:1px solid var(--line)}
+figure{margin:0}
+ul.req{margin:0;padding-left:20px;color:var(--muted)}
+ul.req li{margin-bottom:6px}
+ul.req b{color:var(--ink)}
+details{border:1px solid var(--line);border-radius:10px;padding:14px 18px;background:#141b1d;margin-bottom:10px}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+details p{margin:10px 0 0;color:var(--muted)}
+code{background:#0b1012;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:14px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:#0b1012;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:14px;line-height:1.5}
+footer{padding:34px 0 46px;color:var(--muted);font-size:14px;border-top:1px solid rgba(255,255,255,.05)}
+footer p{margin:0 0 6px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.cta{justify-content:flex-start}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){.scene{grid-template-columns:minmax(0,1fr)}.house{border-right:0;border-bottom:1px solid var(--line)}.cells{gap:4px}.risk{grid-template-columns:minmax(0,1fr)}table{font-size:14px}th,td{padding:7px 6px}}
+@media(prefers-reduced-motion:reduce){.cell.up{animation:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <a class="brand" href="#top"><img src="icon.png" alt="">Mistfall Auction Lister</a>
+  <div class="links"><a href="#features">Features</a><a href="#keeps">What it keeps</a><a href="#safety">Is it safe?</a><a href="#install">Install</a><a href="https://github.com/tchuynh/mistfall-auction-lister">GitHub</a></div>
+</nav>
+
+<header class="hero" id="top">
+  <div>
+    <h1>Mistfall Auction Lister</h1>
+    <p class="lede">Lists your whole warehouse on the Mistfall Hunter auction house a little under the suggested price. It puts back up what doesn't sell, and leaves alone everything you want to keep.</p>
+  </div>
+  <div class="cta">
+    <a class="btn gold" href="https://github.com/tchuynh/mistfall-auction-lister/releases/latest">Download for Windows</a>
+    <a class="btn ghost" href="https://github.com/tchuynh/mistfall-auction-lister">Source code</a>
+  </div>
+  <p class="note">Free and open source. Windows 10 and 11. No install, no account, nothing sent anywhere.</p>
+</header>
+
+<div class="scene" aria-label="Example: the warehouse grid with items being listed beside it">
+  <div class="house">
+    <div class="bar"><b>Warehouse</b><span>Chest 1 of 8, then the Gem Warehouse</span></div>
+    <div class="cells" id="cells"></div>
+    <div class="legend">
+      <span><s style="--c:var(--gold2)"></s>being listed</span>
+      <span><s style="--c:var(--gold)"></s>legendary, kept</span>
+      <span><s style="--c:var(--red)"></s>holy, kept</span>
+      <span><s style="--c:var(--purple)"></s>purple</span>
+      <span><s style="--c:var(--blue)"></s>blue</span>
+    </div>
+  </div>
+  <div class="ledger" id="ledger">
+    <div class="bar"><b>Your listings</b><span>5 percent under</span></div>
+  </div>
+</div>
+<p class="tiny">The example above is illustrative: item names and prices are made up.</p>
+</div>
+
+<section id="safety">
+  <div class="wrap">
+    <div class="risk">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 45 42H3Z" fill="none" stroke="#e06a5e" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 18v12" stroke="#e06a5e" stroke-width="3.5" stroke-linecap="round"/><circle cx="24" cy="35.5" r="2.3" fill="#e06a5e"/></svg>
+      <div>
+        <h2>Read this first: your account is at risk</h2>
+        <p>This program clicks and types in the game for you. That is automation, and many online games forbid it. Mistfall Hunter's makers have banned cheaters for good, and they haven't said whether a tool like this counts. Read the game's rules, and use it only if you accept the risk.</p>
+        <p>What it does: it takes screenshots of the game window, reads the text on them, and sends ordinary mouse and keyboard input. What it never does: read or change the game's memory or files, or inject code. Nothing leaves your PC.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>What it does</h2>
+    <div class="feat">
+      <div class="card"><h3>Lists the warehouse</h3><p>Opens each item's List for Sale dialog, reads the game's suggested price, lowers it by your percent (5 by default), types it and lists it. It works through every chest and the Gem Warehouse.</p></div>
+      <div class="card"><h3>Keeps the list full</h3><p>When something sells, the free slot is filled straight away. A listing still unsold after 15 minutes comes down and goes back up for less.</p></div>
+      <div class="card"><h3>Leaves your listings alone</h3><p>It only takes down listings it made itself. Anything you listed by hand stays up, timed out or not.</p></div>
+      <div class="card"><h3>Keeps what you choose</h3><p>Boxes for legendary, holy and favorite items, keys, elixirs, and gear your character can wear, by colour. Gem affixes you tick are never sold.</p></div>
+      <div class="card"><h3>Clears out junk</h3><p>Gray items, and items with the Deft or Wealth affix, have their gems taken out and are sold to the shop instead of cluttering the list.</p></div>
+      <div class="card"><h3>Shows its work</h3><p>A Sales tab with every listing and sale, a running log, and a thin status strip on the game that says what it is doing. F12 stops it at any moment.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="keeps">
+  <div class="wrap two">
+    <div>
+      <h2>What it keeps by default</h2>
+      <p style="color:var(--muted);margin-top:0">Every rule is a box in the window, so you can change it. Locked items (the chain mark) are never touched.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Item</th><th>Default</th></tr></thead>
+        <tbody id="rules"></tbody>
+      </table></div>
+    </div>
+    <figure class="shot">
+      <img src="window.png" alt="The Mistfall Auction Lister window: percent, Start and Stop, the sell boxes, the gem affix list, and the Sales tab" width="900" height="701">
+      <figcaption>The window: the percent, Start and Stop, every keep and sell box, and the Sales and Log tabs.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap two">
+    <div>
+      <h2>Install and use</h2>
+      <ol class="steps">
+        <li><p><b>Download</b> <code>Mistfall-Auction-Lister.zip</code> from the <a href="https://github.com/tchuynh/mistfall-auction-lister/releases/latest">latest release</a> and extract it to a folder you own, such as Documents. It keeps its settings and logs next to the program.</p></li>
+        <li><p><b>Run</b> <code>Mistfall-Auction-Lister.exe</code>. If Windows warns about an unknown publisher, click More info, then Run anyway.</p></li>
+        <li><p><b>Open the auction house Sell tab</b> in the game, tick what to sell, set the percent and press Start.</p></li>
+        <li><p><b>Click Yes once.</b> The game runs as administrator, and Windows ignores clicks sent to it by a program that isn't, so the first Start sets up a task that runs the lister as administrator. After that it starts without asking.</p></li>
+        <li><p><b>Hands off while it works.</b> It waits for 5 quiet seconds before taking over, and F12 or Stop ends it. Claim your gold in the auction house whenever you like.</p></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Requirements</h2>
+      <ul class="req">
+        <li><b>Windows 10 or 11.</b></li>
+        <li><b>Mistfall Hunter in English</b>, borderless windowed or windowed.</li>
+        <li><b>Built and tested at 2560x1440.</b> Other 16:9 resolutions are scaled to that size and should work, but they haven't been tested. Ultrawide screens aren't supported.</li>
+        <li>About 1 GB of disk space. It reads text on the processor, so no graphics card is needed.</li>
+      </ul>
+      <h2 style="margin-top:30px">Questions</h2>
+      <details><summary>Does it claim my gold?</summary><p>No. Gold from sales waits in the auction house for you to claim. The lister only fills the free slots.</p></details>
+      <details><summary>Something went wrong. How do I see why?</summary><p>Open the Log tab, or <code>live_run.log</code> next to the exe. When the screen isn't what it expects, it saves a screenshot such as <code>no_dialog.jpg</code> in the same folder.</p></details>
+      <details><summary>Can I check what it would do without it touching the game?</summary><p>Yes, from source: <code>python auction_lister.py --image screenshot.png</code> reads a screenshot and prints what it would do, sending nothing.</p></details>
+      <details><summary>How do I build it myself?</summary><p>The README on GitHub has the steps: a Python virtual environment, the packages in requirements.txt, then build.ps1.</p></details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>Not affiliated with or endorsed by the makers of Mistfall Hunter. Mistfall Hunter is a trademark of its owners.</p>
+    <p>The only official downloads are the <a href="https://github.com/tchuynh/mistfall-auction-lister/releases">releases on GitHub</a>. Free to use, change and share.</p>
+  </div>
+</footer>
+
+<script>
+{
+  const C = {g: "var(--gold)", p: "var(--purple)", b: "var(--blue)", n: "var(--green)", y: "var(--gray)", h: "var(--red)"};
+  const layout = [
+    "gpbbyhnp", "bupbnygb", "pybxbgnb", "nbypubyh", "ybpbnxpb"
+  ];
+  let s = 7, up = 0;
+  const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  document.getElementById("cells").innerHTML = layout.join("").split("").map((k, i) => {
+    if (k === "u") { up++; return `<div class="cell up" style="--r:${C.b};--d:${(up * .9).toFixed(1)}s"><i></i></div>`; }
+    if (k === "x") return `<div class="cell x" style="--r:${C.p}"><i></i></div>`;
+    const keep = rnd() < .07 && k !== "g" ? " keep" : "";
+    const lift = (k === "b" || k === "n" || k === "y") && rnd() < .14 ? " up" : "";
+    if (lift) up++;
+    return `<div class="cell${keep}${lift}" style="--r:${C[k]};--d:${(up * .9).toFixed(1)}s"><i></i></div>`;
+  }).join("");
+  const rows = [
+    ["Rare Iron Greaves", "blue gear", "var(--blue)", 420, 399],
+    ["Valor Moonstone", "gem with an unticked affix", "var(--purple)", 260, 247],
+    ["Ashen Hood", "gear with a red X", "var(--purple)", 1180, 1121],
+    ["Warden Ring", "jewelry", "var(--blue)", 300, 285],
+    ["Gilded Crown", "legendary", "var(--gold)", 0, 0],
+    ["Holy Relic Shard", "holy", "var(--red)", 0, 0]
+  ];
+  const f = n => n.toLocaleString("en-US");
+  document.getElementById("ledger").insertAdjacentHTML("beforeend", rows.map(([n, why, c, was, now]) =>
+    now ? `<div class="row" style="--c:${c}"><div class="n">${n}<small>${why}</small></div><div class="p"><del>${f(was)}</del><b>${f(now)}</b></div></div>`
+        : `<div class="row kept" style="--c:${c}"><div class="n">${n}<small>${why}</small></div><div class="p"><b>kept</b></div></div>`).join(""));
+  const rules = [
+    ["Legendary items (gold background)", "keep"], ["Holy items (red background)", "keep"],
+    ["Favorites (bookmark on the icon)", "keep"], ["Gold and purple gear your character can wear", "keep"],
+    ["Blue, green and gray gear your character can wear", "sell"], ["Gear your character can't wear (red X)", "sell"],
+    ["Gear or gems carrying an affix you ticked", "keep"], ["Elixirs", "keep"], ["Keys", "sell"],
+    ["Rings, necklaces, amulets and pendants", "sell"], ["Gray items, Deft or Wealth items", "shop"]
+  ];
+  const word = {keep: "kept", sell: "listed", shop: "sold to the shop"};
+  document.getElementById("rules").innerHTML = rules.map(([n, k]) =>
+    `<tr><td>${n}</td><td class="k ${k === "keep" ? "keep" : "sell"}">${word[k]}</td></tr>`).join("");
+}
+</script>
+</body>
+</html>

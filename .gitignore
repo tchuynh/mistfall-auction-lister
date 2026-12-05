@@ -1,0 +1,24 @@
+# build
+.venv/
+build/
+dist/
+__pycache__/
+*.spec
+
+# what the lister writes while it runs (settings, logs, sales, screenshots of problems)
+*.log
+*.jpg
+/*.png
+*.csv
+*.pid
+lister_settings.json
+lister_status.json
+lister_job.json
+lister_job.json.tmp
+lister_stop
+listings.json
+relist.json
+floor.json
+kept_looks.json
+sales_seen.json
+build_out.txt

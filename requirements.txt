@@ -1,0 +1,10 @@
+# Install the processor-only torch first, it keeps the download small:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# (A graphics card build of torch also works and reads text faster.)
+easyocr>=1.7
+mss>=9.0
+numpy>=1.26
+pillow>=10.0
+pywin32>=306
+# only to build the exe
+pyinstaller>=6.0
