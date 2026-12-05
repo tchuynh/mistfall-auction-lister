@@ -6,7 +6,7 @@ come back down and go up again for less, and it keeps your list full while you p
 
 **Website:** https://tchuynh.github.io/mistfall-auction-lister/ · **Download:** [Releases](https://github.com/tchuynh/mistfall-auction-lister/releases/latest)
 
-![the lister window](docs/window.png)
+![the lister window](docs/window-1x.png)
 
 ## Features
 
@@ -39,12 +39,13 @@ come back down and go up again for less, and it keeps your list full while you p
 | Gear your character can wear with a ticked affix | kept | Don't sell gems with these affixes (dropdown) |
 | Gems whose every affix is ticked | kept | Don't sell gems with these affixes (dropdown) |
 | Elixirs | kept | Sell elixirs |
+| Soothing elixirs | kept | Sell soothing elixirs |
 | Keys | listed | Sell keys |
 | Locked items (chain mark) | kept | always |
 | Rings, necklaces, amulets and pendants | listed, whatever their colour | (legendary, holy and ticked-affix ones are still kept) |
 
-It never lists jars, traps, throwing daggers, nectars, berries, Eye of True Sight or tactical items. That list is
-`NEVER_LIST` near the top of [auction_lister.py](auction_lister.py).
+The **Don't sell these items** dropdown keeps jars, traps, throwing daggers, nectars, berries, Eye of True Sight and
+tactical items, all ticked to start. Untick one to list it like any other item.
 
 ## Is it safe?
 

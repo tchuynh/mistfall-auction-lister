@@ -1702,7 +1702,7 @@ def delist_row(game, img, at=None):
     mine = drop_listing(item, price)
     if price and mine.get("price"):
         price = mine["price"]                  # one unit's, when the row showed a whole stack's
-    if price and not never_list(item) and not re.search(r"\bj[aeo]r\b", item, re.I):   # one you keep, or a jar,
+    if price and not never_list(item) and not jar_kept(item):   # one you keep, or a jar,
         # does not go back up, so no slot is held for it
         write_json(RELIST, read_json(RELIST, []) + [[item, price, time.time(), mine.get("average")]])
     _empty_pages.clear()                       # it comes back to the warehouse: look at every page again, also when its
@@ -1975,12 +1975,19 @@ def never_list(name):
     words = re.findall(r"[a-z]+", name.lower())
     has = lambda entry: all(any(like(word, part) for word in words) for part in entry.split())  # Soulcomb Net is no
     # Heather Nectar
+    off = sell_anyway()                        # unticked in the window's Don't sell these items box
     if any(has(sell) for sell in LIST_ANYWAY):
         return False
-    if any(difflib.SequenceMatcher(None, " ".join(words), keep).ratio() >= 0.8 for keep in NEVER_LIST_WHOLE):
+    if any(difflib.SequenceMatcher(None, " ".join(words), keep).ratio() >= 0.8 for keep in NEVER_LIST_WHOLE if keep not in off):
         return True
-    # the Arcane Elixir Catalyst is no elixir (the user: "thats a catalyst not an elixir")
-    return any(has(keep) for keep in NEVER_LIST if keep != "key" or not sell_keys()) or (not sell_elixirs() and has("elixir") and not has("catalyst"))
+    if any(has(keep) for keep in NEVER_LIST if keep not in off and (keep != "key" or not sell_keys())):
+        return True
+    # the Arcane Elixir Catalyst is no elixir (the user: "thats a catalyst not an elixir"). Soothing elixirs go by a box of
+    # their own (user request, 2026-12-05: "add check box for soothing elixirs", with a Superb Soothing Elixir), every other
+    # elixir by Sell elixirs
+    if has("elixir") and not has("catalyst"):
+        return not (sell_soothing() if has("soothing") else sell_elixirs())
+    return False
 
 
 _wearable = [0.0, True]                        # when SETTINGS was last read, and its Sell all equipment box
@@ -2179,6 +2186,45 @@ def sell_elixirs():
     if time.time() - _elixirs[0] > 3:
         _elixirs[:] = [time.time(), bool(read_json(SETTINGS, {}).get("elixirs", False))]
     return _elixirs[1]
+
+
+SELL_SOOTHING = False                          # soothing elixirs are kept until the Sell soothing elixirs box is ticked
+_soothing = [0.0, SELL_SOOTHING]               # when SETTINGS was last read, and that box
+
+
+def sell_soothing():
+    """Whether the Sell soothing elixirs box in the window is ticked, read again every few seconds."""
+    if time.time() - _soothing[0] > 3:
+        _soothing[:] = [time.time(), bool(read_json(SETTINGS, {}).get("sell_soothing", SELL_SOOTHING))]
+    return _soothing[1]
+
+
+# the user (2026-12-05): "add dropdown for other dont sell lists". The never-sell list (NEVER_LIST, NEVER_LIST_WHOLE and the
+# rule that keeps every jar) shows in the window as a Don't sell these items dropdown of boxes, all ticked to start;
+# an entry unticked there is listed like any other item. Keys and elixirs keep their own Sell boxes
+NEVER_NAMES = {"axe": "Axes", "tactical": "Tactical items", "eye true sight": "Eye of True Sight", "jar": "Any jar"}
+_sell_anyway = [0.0, frozenset()]              # when SETTINGS was last read, and the entries unticked there
+
+
+def never_entries():
+    """The never-sell list's entries, as the dropdown shows them (keys left out: the Sell keys box has them)."""
+    return [k for k in NEVER_LIST if k != "key"] + list(NEVER_LIST_WHOLE) + ["jar"]
+
+
+def never_name(key):
+    return NEVER_NAMES.get(key, key.title())
+
+
+def sell_anyway():
+    """The never-sell entries unticked in the window's Don't sell these items box, read again every few seconds."""
+    if time.time() - _sell_anyway[0] > 3:
+        _sell_anyway[:] = [time.time(), frozenset(read_json(SETTINGS, {}).get("sell_anyway", []))]
+    return _sell_anyway[1]
+
+
+def jar_kept(name):
+    """Whether this is a jar (Firegrease Jar, Lure Jar, misread "Jer" or "Jor") and Any jar is ticked."""
+    return "jar" not in sell_anyway() and bool(re.search(r"\bj[aeo]r\b", name, re.I))
 
 
 def swapped(a, b):
@@ -2667,7 +2713,7 @@ def listing_loop(game, limit, cut, keep):
                     name, other))
             # the rest of the checks made on the list dialog's name, made on the popup's instead so nothing is opened
             # only to be closed again ("it is still clicking on each thumbnail", user request, 2026-10-25)
-            if re.search(r"\bj[aeo]r\b", name, re.I):
+            if jar_kept(name):
                 print("  %s: a jar, passing over it without opening it" % name)
                 skip_cell(grid, r, c, "jar")
                 continue
@@ -2717,7 +2763,7 @@ def listing_loop(game, limit, cut, keep):
                 close_list(game)
                 continue
         else:
-            if re.search(r"\bj[aeo]r\b", name, re.I):              # the user's call: never list jars (Firegrease Jar, Lure Jar, ...)
+            if jar_kept(name):              # the user's call: never list jars (Firegrease Jar, Lure Jar, ...)
                 print("  %s: a jar, passing over it" % name)
                 tap("esc")
                 skip_cell(grid, r, c, "jar")
@@ -3023,6 +3069,12 @@ def window():
     def save_elixirs():                        # the running lister reads it within a few seconds (sell_elixirs)
         write_json(SETTINGS, dict(read_json(SETTINGS, {}), elixirs=elixirs.get()))
     ttk.Checkbutton(top, text="Sell elixirs", variable=elixirs, command=save_elixirs).grid(row=4, column=0, columnspan=3, sticky="w", pady=4)
+    soothing = tk.BooleanVar(value=read_json(SETTINGS, {}).get("sell_soothing", SELL_SOOTHING))
+
+    def save_soothing():                       # the running lister reads it within a few seconds (sell_soothing)
+        write_json(SETTINGS, dict(read_json(SETTINGS, {}), sell_soothing=soothing.get()))
+    ttk.Checkbutton(top, text="Sell soothing elixirs", variable=soothing, command=save_soothing).grid(
+        row=5, column=0, columnspan=3, sticky="w", pady=4)
     first_tab = tk.BooleanVar(value=read_json(SETTINGS, {}).get("first_tab", False))
 
     def save_first_tab():                      # the running lister reads it within a few seconds (start_first_tab)
@@ -3069,61 +3121,80 @@ def window():
             row=0, column=i, sticky="w", padx=6)
     ttk.Checkbutton(gear_box, text="Green and gray", variable=wearable, command=save_wearable).grid(
         row=0, column=len(SELL_COLOURS), sticky="w", padx=6)
+    # the user (2026-12-05): "Make drop down menu clickable boxes", then "add dropdown for other dont sell lists". Each long
+    # list of boxes opens from a dropdown button as a panel that stays open while ticking (a menu closes on every click)
+    lists = ttk.Frame(top)
+    lists.grid(row=6, column=0, columnspan=5, sticky="w", pady=4)
+    panels = []                                # each dropdown's close, so opening one shuts the other
+
+    def dropdown(row, label, note, names, variables, save, cols):
+        """A label, an "n of m ticked" button that opens a panel of boxes (names: key to text), and a note."""
+        ttk.Label(lists, text=label).grid(row=row, column=0, sticky="w", pady=2)
+        button = ttk.Button(lists, width=24)
+        button.grid(row=row, column=1, sticky="w", padx=8, pady=2)
+        ttk.Label(lists, text=note).grid(row=row, column=2, sticky="w", pady=2)
+        state = {"win": None}
+
+        def summary():
+            button.config(text="%d of %d ticked  \u25be" % (sum(v.get() for v in variables.values()), len(variables)))
+
+        def changed():
+            save()
+            summary()
+
+        def close(event=None):
+            if state["win"] is not None:
+                state["win"].destroy()
+                state["win"] = None
+
+        def set_all(on):
+            for v in variables.values():
+                v.set(on)
+            changed()
+
+        def toggle():
+            if state["win"] is not None:        # the button opens and closes it
+                close()
+                return
+            for shut in panels:
+                shut()
+            win = state["win"] = tk.Toplevel(root)
+            win.overrideredirect(True)          # a dropdown, not a window of its own
+            win.transient(root)
+            body = ttk.Frame(win, padding=(10, 8), relief="solid", borderwidth=1)
+            body.pack(fill="both", expand=True)
+            rows = -(-len(names) // cols)
+            for i, (key, text) in enumerate(names.items()):     # down each column
+                ttk.Checkbutton(body, text=text, variable=variables[key], command=changed).grid(
+                    row=i % rows, column=i // rows, sticky="w", padx=6, pady=1)
+            foot = ttk.Frame(body)
+            foot.grid(row=rows, column=0, columnspan=cols, sticky="ew", pady=(8, 0))
+            ttk.Button(foot, text="Tick all", command=lambda: set_all(True)).pack(side="left")
+            ttk.Button(foot, text="Untick all", command=lambda: set_all(False)).pack(side="left", padx=6)
+            ttk.Button(foot, text="Done", command=close).pack(side="right")
+            win.bind("<Escape>", close)
+            win.update_idletasks()
+            win.geometry("+%d+%d" % (button.winfo_rootx(), button.winfo_rooty() + button.winfo_height()))
+            win.focus_set()
+        button.config(command=toggle)
+        panels.append(close)
+        summary()
+
+    root.bind("<Configure>", lambda e: [shut() for shut in panels] if e.widget is root else None, add="+")  # moved
     kept_now = read_json(SETTINGS, {}).get("keep_gem_affixes", list(DEFAULT_KEPT_AFFIXES))
     affix_vars = {a: tk.BooleanVar(value=a in kept_now) for a in KEEP_GEM_AFFIXES}
-    # the user (2026-12-05): "Make drop down menu clickable boxes". With every affix the boxes no longer fit, so they open
-    # from a dropdown button as a panel of boxes that stays open while ticking (a menu would close on every click)
-    affix_row = ttk.Frame(top)
-    affix_row.grid(row=6, column=0, columnspan=5, sticky="w", pady=4)
-    ttk.Label(affix_row, text="Don't sell gems with these affixes").pack(side="left")
-    affix_button = ttk.Button(affix_row, width=24)
-    affix_button.pack(side="left", padx=8)
-    ttk.Label(affix_row, text="(a gem with any affix not ticked is sold)").pack(side="left")
-    panel = {"win": None}
-
-    def affix_summary():
-        affix_button.config(text="%d of %d ticked  \u25be" % (sum(v.get() for v in affix_vars.values()), len(affix_vars)))
 
     def save_affixes():                        # the running lister reads it within a few seconds (keep_gem_affixes)
         write_json(SETTINGS, dict(read_json(SETTINGS, {}), keep_gem_affixes=[a for a, v in affix_vars.items() if v.get()]))
-        affix_summary()
+    dropdown(0, "Don't sell gems with these affixes", "(a gem with any affix not ticked is sold)",
+             {a: a.title() for a in KEEP_GEM_AFFIXES}, affix_vars, save_affixes, 4)
+    sold_anyway = read_json(SETTINGS, {}).get("sell_anyway", [])
+    never_vars = {k: tk.BooleanVar(value=k not in sold_anyway) for k in never_entries()}
 
-    def close_affixes(event=None):
-        if panel["win"] is not None:
-            panel["win"].destroy()
-            panel["win"] = None
-
-    def set_all(on):
-        for v in affix_vars.values():
-            v.set(on)
-        save_affixes()
-
-    def open_affixes():
-        if panel["win"] is not None:            # the button opens and closes it
-            close_affixes()
-            return
-        win = panel["win"] = tk.Toplevel(root)
-        win.overrideredirect(True)              # a dropdown, not a window of its own
-        win.transient(root)
-        body = ttk.Frame(win, padding=(10, 8), relief="solid", borderwidth=1)
-        body.pack(fill="both", expand=True)
-        cols = 4
-        rows = -(-len(KEEP_GEM_AFFIXES) // cols)
-        for i, a in enumerate(KEEP_GEM_AFFIXES):     # down each column, in order of the alphabet
-            ttk.Checkbutton(body, text=a.title(), variable=affix_vars[a], command=save_affixes).grid(
-                row=i % rows, column=i // rows, sticky="w", padx=6, pady=1)
-        foot = ttk.Frame(body)
-        foot.grid(row=rows, column=0, columnspan=cols, sticky="ew", pady=(8, 0))
-        ttk.Button(foot, text="Tick all", command=lambda: set_all(True)).pack(side="left")
-        ttk.Button(foot, text="Untick all", command=lambda: set_all(False)).pack(side="left", padx=6)
-        ttk.Button(foot, text="Done", command=close_affixes).pack(side="right")
-        win.bind("<Escape>", close_affixes)
-        win.update_idletasks()
-        win.geometry("+%d+%d" % (affix_button.winfo_rootx(), affix_button.winfo_rooty() + affix_button.winfo_height()))
-        win.focus_set()
-    affix_button.config(command=open_affixes)
-    root.bind("<Configure>", lambda e: close_affixes() if e.widget is root else None, add="+")   # moved: it would float
-    affix_summary()
+    def save_never():                          # the running lister reads it within a few seconds (sell_anyway)
+        write_json(SETTINGS, dict(read_json(SETTINGS, {}), sell_anyway=[k for k, v in never_vars.items() if not v.get()]))
+    dropdown(1, "Don't sell these items", "(keys and elixirs go by their Sell boxes)",
+             {k: never_name(k) for k in never_entries()}, never_vars, save_never, 3)
     sell_ah = tk.BooleanVar(value=read_json(SETTINGS, {}).get("sell_ah", True))
 
     def save_steps():                          # Start always takes the gems out first (user request, 2026-11-12), then lists if ticked

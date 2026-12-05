@@ -93,6 +93,12 @@ ol.steps li::before{content:counter(s);display:grid;place-items:center;width:40p
 ol.steps p{margin:0;color:var(--muted)}
 ol.steps b{color:var(--ink)}
 .shot{border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.5);background:var(--panel)}
+.shot.wide{max-width:900px}
+.lead2{color:var(--muted);max-width:70ch;margin:0 0 20px}
+.never p{margin:0}
+.never b{color:var(--ink)}
+.chips{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.chips li{padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:#0f1517;font-size:15px}
 .shot figcaption{padding:10px 14px;font-size:14px;color:var(--muted);border-top:1px solid var(--line)}
 figure{margin:0}
 ul.req{margin:0;padding-left:20px;color:var(--muted)}
@@ -114,7 +120,7 @@ footer p{margin:0 0 6px}
 <div class="wrap">
 <nav>
   <a class="brand" href="#top"><img src="icon.png" alt="">Mistfall Auction Lister</a>
-  <div class="links"><a href="#features">Features</a><a href="#keeps">What it keeps</a><a href="#safety">Is it safe?</a><a href="#install">Install</a><a href="https://github.com/tchuynh/mistfall-auction-lister">GitHub</a></div>
+  <div class="links"><a href="#features">Features</a><a href="#window">The window</a><a href="#keeps">What it keeps</a><a href="#safety">Is it safe?</a><a href="#install">Install</a><a href="https://github.com/tchuynh/mistfall-auction-lister">GitHub</a></div>
 </nav>
 
 <header class="hero" id="top">
@@ -175,6 +181,17 @@ footer p{margin:0 0 6px}
   </div>
 </section>
 
+<section id="window">
+  <div class="wrap">
+    <h2>The window</h2>
+    <p class="lead2">Set the percent, tick what to sell and press Start. Two dropdowns hold the long lists: the 39 gem affixes, and the items it never sells.</p>
+    <figure class="shot wide">
+      <img src="window-1x.png" srcset="window-1x.png 1x, window.png 2x" alt="The Mistfall Auction Lister window with the gem affix dropdown open, showing 39 affix boxes" width="900" height="701">
+      <figcaption>The gem affix dropdown open. A gem is kept only when every affix on it is ticked; 12 are ticked to start.</figcaption>
+    </figure>
+  </div>
+</section>
+
 <section id="keeps">
   <div class="wrap two">
     <div>
@@ -185,10 +202,15 @@ footer p{margin:0 0 6px}
         <tbody id="rules"></tbody>
       </table></div>
     </div>
-    <figure class="shot">
-      <img src="window.png" alt="The Mistfall Auction Lister window with the gem affix dropdown open, showing 39 affix boxes" width="900" height="701">
-      <figcaption>The window, with the affix dropdown open: the percent, Start and Stop, every keep and sell box, and the Sales and Log tabs.</figcaption>
-    </figure>
+    <div class="card never">
+      <h3>Never sold, unless you untick it</h3>
+      <p>The <b>Don't sell these items</b> dropdown starts with all of these ticked. Untick one and it is listed like anything else.</p>
+      <ul class="chips" id="never"></ul>
+      <h3 style="margin-top:20px">Elixirs</h3>
+      <p><b>Sell elixirs</b> and <b>Sell soothing elixirs</b> are separate boxes, both unticked to start, so you can sell one kind and keep the other.</p>
+      <h3 style="margin-top:20px">Keys</h3>
+      <p><b>Sell keys</b> is ticked to start. Untick it to keep every key.</p>
+    </div>
   </div>
 </section>
 
@@ -260,10 +282,13 @@ footer p{margin:0 0 6px}
     ["Legendary items (gold background)", "keep"], ["Holy items (red background)", "keep"],
     ["Favorites (bookmark on the icon)", "keep"], ["Gold and purple gear your character can wear", "keep"],
     ["Blue, green and gray gear your character can wear", "sell"], ["Gear your character can't wear (red X)", "sell"],
-    ["Gear or gems carrying an affix you ticked", "keep"], ["Elixirs", "keep"], ["Keys", "sell"],
+    ["Gear or gems carrying an affix you ticked", "keep"], ["Elixirs", "keep"], ["Soothing elixirs", "keep"], ["Keys", "sell"],
+    ["Items on the never-sell list", "keep"],
     ["Rings, necklaces, amulets and pendants", "sell"], ["Gray items, Deft or Wealth items", "shop"]
   ];
   const word = {keep: "kept", sell: "listed", shop: "sold to the shop"};
+  document.getElementById("never").innerHTML = ["Crystal Nectar", "Heather Nectar", "Wild Berries", "Tactical items",
+    "Eye of True Sight", "Fetid Jar", "Lure Jar", "Frostbite Trap", "Throwing Dagger", "Any jar"].map(n => `<li>${n}</li>`).join("");
   document.getElementById("rules").innerHTML = rules.map(([n, k]) =>
     `<tr><td>${n}</td><td class="k ${k === "keep" ? "keep" : "sell"}">${word[k]}</td></tr>`).join("");
 }
