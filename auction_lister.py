@@ -124,8 +124,21 @@ SHOP_AFFIXES = ("deft", "wealth")               # the user: "any items with deft
 # first" (2026-10-21): an item whose hover popup names one of these, as a word of its own, has its gems taken out and goes
 # to the shop from its right-click menu (Replace / Sell to Shop / Remove all gems, remove_all_gems_menu.jpg), never up
 SHOP_ENTRY = "sell to shop"
-KEEP_GEM_AFFIXES = ("strife", "stoic", "valor", "smiting", "seamless", "resilience", "aegis", "dominance", "cripple", "burst",
-                    "vitality", "tenacious")   # the user: "add vitality to gem list" (2026-12-01), "add Tenacious to gem list" (2026-12-03)
+LISTED_AFFIXES = ("strife", "stoic", "valor", "smiting", "seamless", "resilience", "aegis", "dominance", "cripple", "burst",
+                  "vitality", "tenacious")     # the user: "add vitality to gem list" (2026-12-01), "add Tenacious to gem list" (2026-12-03)
+# the user (2026-12-05): "Fill in the rest of the affixes look them up". Every named affix on at least one of three affix
+# databases (mistfallhunterguide.org's database of 44 and its guide of 32, mistfallhunter.app's 26; 31 names are on two or
+# more), checked on 2026-12-05. Left out: Deft and Wealth (they send an item to the shop, SHOP_AFFIXES), the plain stat
+# lines in the database of 44 ("Physical Damage Reduction", "Headshot Damage" and the like), and "Dominion", which is
+# Dominance as the game showed it to the user. The new ones start unticked (DEFAULT_KEPT_AFFIXES), so no gem is kept or sold
+# differently until a box is ticked; and gear with an affix of its own outside LISTED_AFFIXES still goes on as before
+# (unlisted_affix), so the longer list changes nothing in what gear is listed.
+KEEP_GEM_AFFIXES = tuple(sorted(LISTED_AFFIXES + (
+    "blessing", "bulwark", "creation", "curse", "distant ward", "eloquence", "elusive", "ethereal", "fervid", "fervor",
+    "focused", "iron helmet", "ranged", "seeker", "sky piercer", "spirit shield", "swift", "unyielding", "wrath",
+    # on one database only
+    "brotherhood", "carnivore", "lifebane", "powerful", "side by side", "siphon", "spirit spring", "wise")))
+DEFAULT_KEPT_AFFIXES = LISTED_AFFIXES          # ticked when nothing is saved yet, as the box started
 # Since 2026-12-03 the window's boxes say which of these are kept, ticked meaning "don't sell", and a gem is kept only when
 # every affix it holds is ticked (the user: "if the gem has any affix not in the checked list, then it gets sold")
 # the user (2026-10-25, with a picture of the Affixes of their "purple new" loadout): "dont sell gems with these affixes", "unless
@@ -779,7 +792,7 @@ def unlisted_affix(affixes):
     make the lister list it on the ah". A heading read a letter off ("Stolc") still counts as the one it is closest to,
     and one shorter than 4 letters is taken for a misread."""
     heads = [h.strip().lower() for h in affixes if re.fullmatch(r"\s*[a-z][a-z ]{3,}", h, re.I)]
-    return next((h.title() for h in heads if not difflib.get_close_matches(h, KEEP_GEM_AFFIXES, 1, 0.8)), "")
+    return next((h.title() for h in heads if not difflib.get_close_matches(h, LISTED_AFFIXES, 1, 0.8)), "")
 
 
 def shop_affix(text):
@@ -2138,9 +2151,9 @@ def keep_gem_affixes():
     """The gem affixes ticked in the window's Don't sell gems with these affixes box, read again every few seconds.
     Until 2026-12-03 the box said Sell gems with these affixes, a ticked one sold. the user had unticked them all by then
     (keep every one), so keep_gem_affixes started with every affix, Tenacious too: the same gems kept, now shown ticked.
-    With nothing saved every affix is kept."""
+    With nothing saved the first twelve (DEFAULT_KEPT_AFFIXES) are kept."""
     if time.time() - _gem_affixes[0] > 3:
-        kept = read_json(SETTINGS, {}).get("keep_gem_affixes", list(KEEP_GEM_AFFIXES))
+        kept = read_json(SETTINGS, {}).get("keep_gem_affixes", list(DEFAULT_KEPT_AFFIXES))
         _gem_affixes[:] = [time.time(), tuple(a for a in KEEP_GEM_AFFIXES if a in kept)]
     return _gem_affixes[1]
 
@@ -3056,17 +3069,61 @@ def window():
             row=0, column=i, sticky="w", padx=6)
     ttk.Checkbutton(gear_box, text="Green and gray", variable=wearable, command=save_wearable).grid(
         row=0, column=len(SELL_COLOURS), sticky="w", padx=6)
-    kept_now = read_json(SETTINGS, {}).get("keep_gem_affixes", list(KEEP_GEM_AFFIXES))
+    kept_now = read_json(SETTINGS, {}).get("keep_gem_affixes", list(DEFAULT_KEPT_AFFIXES))
     affix_vars = {a: tk.BooleanVar(value=a in kept_now) for a in KEEP_GEM_AFFIXES}
+    # the user (2026-12-05): "Make drop down menu clickable boxes". With every affix the boxes no longer fit, so they open
+    # from a dropdown button as a panel of boxes that stays open while ticking (a menu would close on every click)
+    affix_row = ttk.Frame(top)
+    affix_row.grid(row=6, column=0, columnspan=5, sticky="w", pady=4)
+    ttk.Label(affix_row, text="Don't sell gems with these affixes").pack(side="left")
+    affix_button = ttk.Button(affix_row, width=24)
+    affix_button.pack(side="left", padx=8)
+    ttk.Label(affix_row, text="(a gem with any affix not ticked is sold)").pack(side="left")
+    panel = {"win": None}
+
+    def affix_summary():
+        affix_button.config(text="%d of %d ticked  \u25be" % (sum(v.get() for v in affix_vars.values()), len(affix_vars)))
 
     def save_affixes():                        # the running lister reads it within a few seconds (keep_gem_affixes)
         write_json(SETTINGS, dict(read_json(SETTINGS, {}), keep_gem_affixes=[a for a, v in affix_vars.items() if v.get()]))
-    affix_box = ttk.LabelFrame(top, text="Don't sell gems with these affixes (a gem with any affix not ticked is sold)",
-                               padding=(8, 2))
-    affix_box.grid(row=6, column=0, columnspan=5, sticky="w", pady=4)
-    for i, a in enumerate(KEEP_GEM_AFFIXES):
-        ttk.Checkbutton(affix_box, text=a.title(), variable=affix_vars[a], command=save_affixes).grid(
-            row=i // 4, column=i % 4, sticky="w", padx=6)
+        affix_summary()
+
+    def close_affixes(event=None):
+        if panel["win"] is not None:
+            panel["win"].destroy()
+            panel["win"] = None
+
+    def set_all(on):
+        for v in affix_vars.values():
+            v.set(on)
+        save_affixes()
+
+    def open_affixes():
+        if panel["win"] is not None:            # the button opens and closes it
+            close_affixes()
+            return
+        win = panel["win"] = tk.Toplevel(root)
+        win.overrideredirect(True)              # a dropdown, not a window of its own
+        win.transient(root)
+        body = ttk.Frame(win, padding=(10, 8), relief="solid", borderwidth=1)
+        body.pack(fill="both", expand=True)
+        cols = 4
+        rows = -(-len(KEEP_GEM_AFFIXES) // cols)
+        for i, a in enumerate(KEEP_GEM_AFFIXES):     # down each column, in order of the alphabet
+            ttk.Checkbutton(body, text=a.title(), variable=affix_vars[a], command=save_affixes).grid(
+                row=i % rows, column=i // rows, sticky="w", padx=6, pady=1)
+        foot = ttk.Frame(body)
+        foot.grid(row=rows, column=0, columnspan=cols, sticky="ew", pady=(8, 0))
+        ttk.Button(foot, text="Tick all", command=lambda: set_all(True)).pack(side="left")
+        ttk.Button(foot, text="Untick all", command=lambda: set_all(False)).pack(side="left", padx=6)
+        ttk.Button(foot, text="Done", command=close_affixes).pack(side="right")
+        win.bind("<Escape>", close_affixes)
+        win.update_idletasks()
+        win.geometry("+%d+%d" % (affix_button.winfo_rootx(), affix_button.winfo_rooty() + affix_button.winfo_height()))
+        win.focus_set()
+    affix_button.config(command=open_affixes)
+    root.bind("<Configure>", lambda e: close_affixes() if e.widget is root else None, add="+")   # moved: it would float
+    affix_summary()
     sell_ah = tk.BooleanVar(value=read_json(SETTINGS, {}).get("sell_ah", True))
 
     def save_steps():                          # Start always takes the gems out first (user request, 2026-11-12), then lists if ticked

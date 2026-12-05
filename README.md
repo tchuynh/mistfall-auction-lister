@@ -18,7 +18,8 @@ come back down and go up again for less, and it keeps your list full while you p
 - **Leaves your own listings alone.** Only listings the lister made itself are taken down. Anything you listed by hand
   stays up.
 - **Keeps what you want to keep.** There are boxes for legendary (gold) items, holy (red) items, favorites (bookmarked),
-  keys, elixirs, and gear your character can wear, by colour. You also choose the gem affixes to keep.
+  keys, elixirs, and gear your character can wear, by colour. A dropdown lists all 39 affixes as boxes: tick the
+  ones to keep (12 are ticked to start). A gem is kept only when every affix on it is ticked.
 - **Clears out junk.** Gray items, and items with the Deft or Wealth affix, have their gems taken out and are sold to
   the shop instead of listed.
 - **Removes gems.** One button takes the gems out of every item in the warehouse.
@@ -35,8 +36,8 @@ come back down and go up again for less, and it keeps your list full while you p
 | Gold and purple gear your character can wear | kept | Sell gear your character can wear: Gold, Purple |
 | Blue, green and gray gear your character can wear | listed | Sell gear your character can wear: Blue, Green and gray |
 | Gear your character can't wear (red X) | listed | always |
-| Gear your character can wear with a ticked affix | kept | Don't sell gems with these affixes |
-| Gems whose every affix is ticked | kept | Don't sell gems with these affixes |
+| Gear your character can wear with a ticked affix | kept | Don't sell gems with these affixes (dropdown) |
+| Gems whose every affix is ticked | kept | Don't sell gems with these affixes (dropdown) |
 | Elixirs | kept | Sell elixirs |
 | Keys | listed | Sell keys |
 | Locked items (chain mark) | kept | always |
