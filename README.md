@@ -42,8 +42,8 @@ come back down and go up again for less, and it keeps your list full while you p
 | Locked items (chain mark) | kept | always |
 | Rings, necklaces, amulets and pendants | listed, whatever their colour | (legendary, holy and ticked-affix ones are still kept) |
 
-It never lists axes, jars, traps, throwing daggers, nectars, berries, Eye of True Sight, tactical items, Mercy or Rose
-Proclamation. That list is `NEVER_LIST` near the top of [auction_lister.py](auction_lister.py).
+It never lists jars, traps, throwing daggers, nectars, berries, Eye of True Sight or tactical items. That list is
+`NEVER_LIST` near the top of [auction_lister.py](auction_lister.py).
 
 ## Is it safe?
 

@@ -107,15 +107,15 @@ STALE_AFTER = 15 * 60                          # the user: a listing not sold in
 FLOOR = os.path.join(HERE, "floor.json")       # [item, price] of listings the game held at its minimum: these stay up
 DELIST_BUTTON = os.path.join(ASSETS, "delist_button.png")  # picture of a Delist button, to find each listing row
 ROWS_X = (1200, 1440)                          # the column of Delist buttons in the listed panel
-NEVER_LIST = ["key", "axe", "crystal nectar", "heather nectar", "wild berries",
+NEVER_LIST = ["key", "crystal nectar", "heather nectar", "wild berries",
               "tactical", "eye true sight", "fetid jar", "lure jar", "frostbite trap", "throwing dagger"]
-NEVER_LIST_WHOLE = ["mercy", "rose proclamation"]   # kept by the whole name only: usable gold gear whose names say
+NEVER_LIST_WHOLE = []                          # kept by the whole name only: usable gold gear whose names say
 # nothing of gear, listed at 15:41 on 2026-11-22 before popup_gear. Word by word, "mercy" also caught Mercenary Boots
 # and Mercury Gem   # kept by the never-list ("add keys and axes
 # to do not list list", the berries and nectars from pictures; the last five from "dont sell tactical items, eye of true sight,
 # fetid jar, lure jar" (2026-10-29); "nectar" or "berries" alone would also
 # take the Soulcomb Net, Barrier Shield and Ferrite Ore), matched word by word: a name with every word of one
-LIST_ANYWAY = ["assassin"]                     # but lists these after all: the Ace Assassin Mask is no axe ("ace" is one
+LIST_ANYWAY = []                               # but lists these after all: the Ace Assassin Mask is no axe ("ace" is one
 # letter off "axe"). Healing elixirs were listed from "make it list healing elixirs and keys again" until "make it not
 # post elixirs" (2026-10-20 14:05), and all elixirs again from "Sell the elixirs" (2026-10-24 13:23). Since "have it
 # skip the elixirs for now, actually put a button i can toggle sell elixirs on and off" (2026-10-25 18:03) the Sell
