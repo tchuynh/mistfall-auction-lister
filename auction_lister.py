@@ -65,6 +65,8 @@ REFUSED_BOX = (800, 355, 1760, 410)            # where the game says for a momen
 PRICE_BOX = (1470, 785, 1950, 840)             # unit price field of the dialog (the game fills in its own guess)
 MARKET_BOX = (1385, 565, 2030, 603)            # "Market Lowest Price" box: the cheapest copy for sale, or "No Average Price"
 REFERENCE_BOX = (1592, 696, 1800, 737)         # the number after "Reference Price" (starts right of the coin)
+TREND_ROW = (592, 438, 1310, 484)              # top row of the dialog's Market Trend list, right of its coin: the cheapest
+                                               # copy for sale, with a green Lowest Price tag right of the number
 PRICE_SANITY = 3                               # pass over an item when the price to use is this many times off the game's guess
 PRICE_CLICK = (1705, 813)
 LIST_BUTTON = (1705, 1025)
@@ -641,6 +643,31 @@ def market_lowest(img):
     return int(digits) if digits else None
 
 
+def trend_lowest(img):
+    """The price in the top row of the List for Sale dialog's Market Trend list, the one the game tags Lowest Price
+    (700 for the user's Night Vigil Polearm and Shield, list_dialog_market_trend.png, where the Market Lowest Price box said
+    No Average Price), or None when nobody else is selling one (no tag) or the dialog is that of an item with gems set
+    in it (its left side lists the gems instead). Read from right of the coin up to the green tag."""
+    if gems_set_in(img):
+        return None
+    x1, y1, x2, y2 = TREND_ROW
+    hsv = cv2.cvtColor(img[y1:y2, x1:x2], cv2.COLOR_BGR2HSV)
+    green = (hsv[..., 0] >= 45) & (hsv[..., 0] <= 85) & (hsv[..., 1] >= 120) & (hsv[..., 2] >= 50)
+    cols = np.nonzero(green.sum(axis=0) >= 12)[0]
+    if not len(cols) or cols[0] < 20:
+        return None
+    digits = re.sub(r"\D", "", read_text(img, (x1, y1, x1 + int(cols[0]) - 3, y2), digits="0123456789,"))
+    return int(digits) if digits else None
+
+
+def own_listing_at(name, price):
+    """Whether one of the lister's own listings of this item is up at this price: the market's lowest copy is then
+    its own, and undercutting it would only race its own price down."""
+    import difflib
+    return any(l.get("price") == price and difflib.SequenceMatcher(None, l.get("item", "").lower(), name.lower()).ratio() >= 0.75
+               for l in read_json(LISTINGS, []))
+
+
 def reference_price(img):
     digits = re.sub(r"\D", "", read_text(img, REFERENCE_BOX, digits="0123456789,"))
     return int(digits) if digits else None
@@ -845,14 +872,24 @@ def kept_gem(affixes, tier):
     return " and ".join(n[0].title() for n in names)
 
 
-def base_price(img, guess, average=None):
-    """(price to cut from, where it came from): the game's guess in the price field (the user's pick, 2026-10-20: the
-    Average Transaction Price went up under the market, an Enlightenment Pants at 157 beside a guess of 331, and counts
-    gems that do not all go with the item). The average and the market's cheapest copy are only shown."""
+def base_price(img, guess, average=None, name=""):
+    """(price to cut from, where it came from, the price to list at as it is or None): the cheapest copy on the market,
+    the top row of the dialog's Market Trend list (user request, 2026-12-06: "new rule instead of using the reference price use
+    the lowest price in the market see list in left menu"). The game's guess in the price field (the Reference Price,
+    the user's pick from 2026-10-20 until then) when nobody else is selling one, the dialog has gems set in it, or the
+    cheapest copy is PRICE_SANITY times off the guess (most likely a misread). When that cheapest copy is the lister's
+    own listing of it, the new one goes up at the same price instead of under it."""
     market = market_lowest(img)
-    base = guess
-    return base, "average transaction %s, market lowest %s, game's guess %d, starting from %d" % (
-        average or "none", market or "none", guess, base)
+    lowest = trend_lowest(img)
+    shown = "average transaction %s, market lowest %s, game's guess %d" % (average or "none", market or "none", guess)
+    if lowest and guess / PRICE_SANITY <= lowest <= guess * PRICE_SANITY:
+        if name and own_listing_at(name, lowest):
+            return lowest, "%s, the market's lowest %d is the lister's own listing, so matching it" % (shown, lowest), lowest
+        return lowest, "%s, the market's lowest %d, starting from that" % (shown, lowest), None
+    if lowest:
+        return guess, "%s, the market's lowest %d is too far from the guess to trust, starting from the guess" % (
+            shown, lowest), None
+    return guess, "%s, nobody else selling one, starting from the guess" % shown, None
 
 
 def unit_price(img):
@@ -1133,17 +1170,58 @@ def cell_patch(gray, r, c):
     return cv2.resize(gray[y - CELL_IN:y + CELL_IN, x - CELL_IN:x + CELL_IN], (16, 16), interpolation=cv2.INTER_AREA).astype(np.float32)
 
 
-STAY_SKIPPED = ("never list", "relist first", "no dialog", "did not go up", "wearable", "holy", "favorite", "legendary", "queued")   # held by place alone: hover, the
+STAY_SKIPPED = ("never list", "relist first", "no dialog", "did not go up", "wearable", "holy", "favorite", "legendary", "epic", "excellent", "queued")   # held by place alone: hover, the
                                                 # click border and the grayed picture the game leaves in an emptied cell
                                                 # change how these look (the wearable rings were all opened again on
                                                 # each refill, 2026-10-24)
 STAY_FOR = 20 * 60                              # after which a cell held by place is tried once more
 
 
+# the user (2026-12-06): "make it skip those, it doesn't need to mouseover or click on them, it waistes too much time".
+# Locked (greyed, chain-marked) cells were already passed over from the page picture; what took the time was every
+# item kept by a box (each hovered for 2 s) and every one the game will not open a dialog for (the chests, 9 s each),
+# all looked at again after each restart, as the cells passed over lived only in memory. They are kept in SKIPPED
+# now, for a day. A change to the window's keep and sell boxes sends the kept ones back for a fresh look (they stayed
+# passed over while they looked the same, so ticking Sell legendary items left the legendary ones unlisted)
+SKIPPED = os.path.join(HERE, "lister_skipped.json")
+SKIP_ITEM = ("no dialog",)                     # passed over for the item alone, whatever the boxes say
+SKIP_BOXES = ("never list", "jar", "wearable", "holy", "favorite", "legendary", "epic", "excellent", "kept gem")
+SKIP_KEEP_FOR = 24 * 3600
+_skip_mark = [None]                            # the boxes the cells in _skip were passed over under
+
+
+def boxes_mark():
+    """The window's keep and sell boxes as one string, to tell when one has changed."""
+    return json.dumps({k: v for k, v in read_json(SETTINGS, {}).items() if k not in ("first_tab",)}, sort_keys=True)
+
+
+def check_skipped():
+    """Read SKIPPED once, and send cells passed over by a box back for a fresh look when the boxes have changed."""
+    mark = boxes_mark()
+    if _skip_mark[0] is None:
+        got = read_json(SKIPPED, {})
+        same = got.get("boxes") == mark
+        for page, r, c, why, when, patch in got.get("cells", []):
+            if time.time() - when < SKIP_KEEP_FOR and (why in SKIP_ITEM or same) and (page, r, c) not in _skip:
+                _skip[(page, r, c)] = (np.array(patch, np.float32), why, when)
+    elif mark != _skip_mark[0]:
+        for cell in [k for k, v in _skip.items() if v[1] in SKIP_BOXES]:
+            del _skip[cell]
+    _skip_mark[0] = mark
+
+
+def save_skipped():
+    write_json(SKIPPED, {"boxes": _skip_mark[0] or boxes_mark(),
+                         "cells": [[page, r, c, why, round(when), patch.round(1).tolist()]
+                                   for (page, r, c), (patch, why, when) in _skip.items() if why in SKIP_ITEM + SKIP_BOXES]})
+
+
 def skip_cell(img, r, c, why):
     """Pass over this cell for as long as the same item sits in it."""
     patch = cell_patch(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), r, c)
     _skip[(page_of(img), r, c)] = (patch, why, time.time())
+    if why in SKIP_ITEM + SKIP_BOXES:
+        save_skipped()
 
 
 _kept = []                                     # [(item, look)] from KEPT_LOOKS, read once
@@ -1268,6 +1346,7 @@ def jewelry(name):
 
 
 def sellable_cells(img, skip=()):
+    check_skipped()
     cells = []
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     page = page_of(img)
@@ -2151,6 +2230,40 @@ def kept_legendary(img, r, c, hover=None, x=None, name=""):
     return quality == "legendary" if quality else cell_colour(img, r, c) == "gold"
 
 
+# user request, 2026-12-06: "add check box for sell epic items (purple)", "and sell excellent item (blue)". Like the Sell
+# legendary items box: unticked, every item of that rarity is kept, gear or not (a gem goes by the gem list). Read off
+# the hover popup's quality line ("Epic Greatsword", "Excellent Necklace", and "Rare" taken for blue as CELL_COLOURS
+# has it) and, when that line does not read, the cell's colour. Both ticked to start, so nothing changes until one is
+# unticked; ticked, usable gear of the colour still goes by its own box under Sell gear the character can wear
+SELL_RARITY = {"epic": True, "excellent": True}
+RARITY_WORDS = {"epic": ("epic",), "excellent": ("excellent", "rare")}
+RARITY_COLOURS = {"epic": "purple", "excellent": "blue"}
+_rarity = [0.0, dict(SELL_RARITY)]             # when SETTINGS was last read, and the two boxes
+
+
+def sell_rarity(kind):
+    """Whether the window's Sell epic items or Sell excellent items box is ticked, read again every few seconds."""
+    if time.time() - _rarity[0] > 3:
+        got = read_json(SETTINGS, {})
+        _rarity[:] = [time.time(), {k: bool(got.get("sell_" + k, d)) for k, d in SELL_RARITY.items()}]
+    return _rarity[1].get(kind, True)
+
+
+def kept_rarity(img, r, c, hover=None, x=None, name=""):
+    """"legendary", "epic" or "excellent" when the user keeps this item by its rarity, its Sell box unticked, else ""."""
+    if kept_legendary(img, r, c, hover, x, name):
+        return "legendary"
+    off = [k for k in SELL_RARITY if not sell_rarity(k)]
+    if not off:
+        return ""
+    words = re.findall(r"[a-z]+", (name or "").lower())
+    if (words and words[-1] in GEM_WORDS) or (hover is not None and gem_tier(hover, x, name or "") is not None):
+        return ""
+    quality = popup_quality(hover, x) if hover is not None else None
+    colour = None if quality else cell_colour(img, r, c)
+    return next((k for k in off if (quality in RARITY_WORDS[k] if quality else colour == RARITY_COLOURS[k])), "")
+
+
 _gem_affixes = [0.0, ()]                       # when SETTINGS was last read, and the gem affixes the user keeps
 
 
@@ -2686,10 +2799,11 @@ def listing_loop(game, limit, cut, keep):
                       "opening it" % (name or "unnamed"))
                 skip_cell(grid, r, c, "favorite")
                 continue
-            if kept_legendary(grid, r, c, hover, GRID_X[c], name):
-                print("  %s: a legendary item, its Sell legendary items box is unticked, passing over it without "
-                      "opening it" % (name or "unnamed"))
-                skip_cell(grid, r, c, "legendary")
+            rarity = kept_rarity(grid, r, c, hover, GRID_X[c], name)
+            if rarity:
+                print("  %s: %s %s item, its Sell %s items box is unticked, passing over it without opening it" % (
+                    name or "unnamed", "an" if rarity[0] in "ae" else "a", rarity, rarity))
+                skip_cell(grid, r, c, rarity)
                 continue
             kept = jewelry(name) if name else None
             own_affixes = popup_affixes(shot, GRID_X[c], own=True)
@@ -2793,9 +2907,11 @@ def listing_loop(game, limit, cut, keep):
                 skip_cell(grid, r, c, "favorite")
                 close_list(game)
                 continue
-            if kept_legendary(grid, r, c, hover, GRID_X[c], name):
-                print("  %s: a legendary item, its Sell legendary items box is unticked, passing over it" % name)
-                skip_cell(grid, r, c, "legendary")
+            rarity = kept_rarity(grid, r, c, hover, GRID_X[c], name)
+            if rarity:
+                print("  %s: %s %s item, its Sell %s items box is unticked, passing over it" % (
+                    name, "an" if rarity[0] in "ae" else "a", rarity, rarity))
+                skip_cell(grid, r, c, rarity)
                 close_list(game)
                 continue
             ticked = kept_by_affix(grid, r, c, name, gear, own_affixes) if qty == 1 else ""
@@ -2849,7 +2965,7 @@ def listing_loop(game, limit, cut, keep):
             skip_cell(grid, r, c, "slots")
             wait_for(game, lambda i: not dialog_open(i), 1.5)
             continue
-        base, where = base_price(img, p, average)
+        base, where, same = base_price(img, p, average, name)
         old = relist_price(name, average, cut, base)
         fair = lambda v: p / PRICE_SANITY <= v <= p * PRICE_SANITY
         if old and qty > 1 and not fair(old) and fair(old / qty):
@@ -2885,7 +3001,7 @@ def listing_loop(game, limit, cut, keep):
             skip_cell(grid, r, c, "price check")
             wait_for(game, lambda i: not dialog_open(i), 1.5)
             continue
-        target = new_price(base, cut)
+        target = same if same and base == same else new_price(base, cut)
         if value:
             where += ", vendor pays %d" % value
             # never bring in less after the fee than a vendor pays (the user's call: a Gold Ship Sculpture at 1,005 brought in
@@ -3064,17 +3180,6 @@ def window():
     def save_show():
         write_json(SETTINGS, dict(read_json(SETTINGS, {}), overlay=show.get()))
     ttk.Checkbutton(top, text="Show the countdown on the game", variable=show, command=save_show).grid(row=3, column=0, columnspan=3, sticky="w", pady=4)
-    elixirs = tk.BooleanVar(value=read_json(SETTINGS, {}).get("elixirs", False))
-
-    def save_elixirs():                        # the running lister reads it within a few seconds (sell_elixirs)
-        write_json(SETTINGS, dict(read_json(SETTINGS, {}), elixirs=elixirs.get()))
-    ttk.Checkbutton(top, text="Sell elixirs", variable=elixirs, command=save_elixirs).grid(row=4, column=0, columnspan=3, sticky="w", pady=4)
-    soothing = tk.BooleanVar(value=read_json(SETTINGS, {}).get("sell_soothing", SELL_SOOTHING))
-
-    def save_soothing():                       # the running lister reads it within a few seconds (sell_soothing)
-        write_json(SETTINGS, dict(read_json(SETTINGS, {}), sell_soothing=soothing.get()))
-    ttk.Checkbutton(top, text="Sell soothing elixirs", variable=soothing, command=save_soothing).grid(
-        row=5, column=0, columnspan=3, sticky="w", pady=4)
     first_tab = tk.BooleanVar(value=read_json(SETTINGS, {}).get("first_tab", False))
 
     def save_first_tab():                      # the running lister reads it within a few seconds (start_first_tab)
@@ -3082,19 +3187,20 @@ def window():
     ttk.Checkbutton(top, text="Start from the first warehouse tab and go forward (unticked: from the last, going back)",
                     variable=first_tab, command=save_first_tab).grid(
         row=7, column=0, columnspan=5, sticky="w", pady=4)
-    keys = tk.BooleanVar(value=read_json(SETTINGS, {}).get("keys", True))
-
-    def save_keys():                           # the running lister reads it within a few seconds (sell_keys)
-        write_json(SETTINGS, dict(read_json(SETTINGS, {}), keys=keys.get()))
-    kinds = ttk.Frame(top)                     # Sell keys, legendary, holy and favorite items, one under the other
-    kinds.grid(row=3, column=4, rowspan=3, sticky="nw", pady=2)
-    ttk.Checkbutton(kinds, text="Sell keys", variable=keys, command=save_keys).pack(anchor="w", pady=2)
+    kinds = ttk.Frame(top)                     # Sell legendary, epic, excellent, holy and favorite items, one under another
+    kinds.grid(row=2, column=4, rowspan=4, sticky="nw", pady=2)
     legendary_var = tk.BooleanVar(value=read_json(SETTINGS, {}).get("sell_legendary", SELL_LEGENDARY))
 
     def save_legendary():                      # the running lister reads it within a few seconds (sell_legendary)
         write_json(SETTINGS, dict(read_json(SETTINGS, {}), sell_legendary=legendary_var.get()))
     ttk.Checkbutton(kinds, text="Sell legendary items (gold)", variable=legendary_var, command=save_legendary).pack(
         anchor="w", pady=2)
+    rarity_vars = {k: tk.BooleanVar(value=read_json(SETTINGS, {}).get("sell_" + k, d)) for k, d in SELL_RARITY.items()}
+
+    def save_rarity():                         # the running lister reads it within a few seconds (sell_rarity)
+        write_json(SETTINGS, dict(read_json(SETTINGS, {}), **{"sell_" + k: v.get() for k, v in rarity_vars.items()}))
+    for k, text in (("epic", "Sell epic items (purple)"), ("excellent", "Sell excellent items (blue)")):
+        ttk.Checkbutton(kinds, text=text, variable=rarity_vars[k], command=save_rarity).pack(anchor="w", pady=2)
     holy_var = tk.BooleanVar(value=read_json(SETTINGS, {}).get("sell_holy", SELL_HOLY))
 
     def save_holy():                           # the running lister reads it within a few seconds (sell_holy)
@@ -3158,11 +3264,9 @@ def window():
                 return
             for shut in panels:
                 shut()
-            win = state["win"] = tk.Toplevel(root)
-            win.overrideredirect(True)          # a dropdown, not a window of its own
-            win.transient(root)
-            body = ttk.Frame(win, padding=(10, 8), relief="solid", borderwidth=1)
-            body.pack(fill="both", expand=True)
+            # a frame laid over the window's other boxes: the pop-up window it was showed nothing on a real click
+            # (user request, 2026-12-06: "these drop down menus dont work"), and this one cannot fall behind or come loose
+            body = state["win"] = ttk.Frame(root, padding=(10, 8), relief="solid", borderwidth=1)
             rows = -(-len(names) // cols)
             for i, (key, text) in enumerate(names.items()):     # down each column
                 ttk.Checkbutton(body, text=text, variable=variables[key], command=changed).grid(
@@ -3172,15 +3276,15 @@ def window():
             ttk.Button(foot, text="Tick all", command=lambda: set_all(True)).pack(side="left")
             ttk.Button(foot, text="Untick all", command=lambda: set_all(False)).pack(side="left", padx=6)
             ttk.Button(foot, text="Done", command=close).pack(side="right")
-            win.bind("<Escape>", close)
-            win.update_idletasks()
-            win.geometry("+%d+%d" % (button.winfo_rootx(), button.winfo_rooty() + button.winfo_height()))
-            win.focus_set()
+            root.update_idletasks()
+            body.place(x=button.winfo_rootx() - root.winfo_rootx(),
+                       y=button.winfo_rooty() - root.winfo_rooty() + button.winfo_height())
+            body.lift()
         button.config(command=toggle)
         panels.append(close)
         summary()
 
-    root.bind("<Configure>", lambda e: [shut() for shut in panels] if e.widget is root else None, add="+")  # moved
+    root.bind("<Escape>", lambda e: [shut() for shut in panels], add="+")
     kept_now = read_json(SETTINGS, {}).get("keep_gem_affixes", list(DEFAULT_KEPT_AFFIXES))
     affix_vars = {a: tk.BooleanVar(value=a in kept_now) for a in KEEP_GEM_AFFIXES}
 
@@ -3188,18 +3292,20 @@ def window():
         write_json(SETTINGS, dict(read_json(SETTINGS, {}), keep_gem_affixes=[a for a, v in affix_vars.items() if v.get()]))
     dropdown(0, "Don't sell gems with these affixes", "(a gem with any affix not ticked is sold)",
              {a: a.title() for a in KEEP_GEM_AFFIXES}, affix_vars, save_affixes, 4)
+    # the user (2026-12-06): "sell keys elixirs soothing elixisrs should also be in checkbox drop down". Their Sell boxes
+    # are boxes in this dropdown now, ticked to keep, and still the "keys", "elixirs" and "sell_soothing" settings
     sold_anyway = read_json(SETTINGS, {}).get("sell_anyway", [])
-    never_vars = {k: tk.BooleanVar(value=k not in sold_anyway) for k in never_entries()}
+    boxed = {"(keys)": ("Keys", "keys", True), "(elixirs)": ("Elixirs", "elixirs", False),
+             "(soothing)": ("Soothing elixirs", "sell_soothing", SELL_SOOTHING)}
+    never_vars = {k: tk.BooleanVar(value=not read_json(SETTINGS, {}).get(key, d)) for k, (_, key, d) in boxed.items()}
+    never_vars.update({k: tk.BooleanVar(value=k not in sold_anyway) for k in never_entries()})
 
-    def save_never():                          # the running lister reads it within a few seconds (sell_anyway)
-        write_json(SETTINGS, dict(read_json(SETTINGS, {}), sell_anyway=[k for k, v in never_vars.items() if not v.get()]))
-    dropdown(1, "Don't sell these items", "(keys and elixirs go by their Sell boxes)",
-             {k: never_name(k) for k in never_entries()}, never_vars, save_never, 3)
-    sell_ah = tk.BooleanVar(value=read_json(SETTINGS, {}).get("sell_ah", True))
-
-    def save_steps():                          # Start always takes the gems out first (user request, 2026-11-12), then lists if ticked
-        write_json(SETTINGS, dict(read_json(SETTINGS, {}), sell_ah=sell_ah.get()))
-    ttk.Checkbutton(top, text="Sell on the auction house", variable=sell_ah, command=save_steps).grid(row=2, column=4, sticky="w", pady=4)
+    def save_never():                          # the running lister reads it within a few seconds (sell_anyway and so on)
+        write_json(SETTINGS, dict(read_json(SETTINGS, {}), sell_anyway=[k for k in never_entries() if not never_vars[k].get()],
+                                  **{key: not never_vars[k].get() for k, (_, key, _) in boxed.items()}))
+    names = {k: text for k, (text, _, _) in boxed.items()}
+    names.update({k: never_name(k) for k in never_entries()})
+    dropdown(1, "Don't sell these items", "(ticked: kept; untick one to sell it)", names, never_vars, save_never, 3)
     buttons = ttk.Frame(top)
     buttons.grid(row=0, column=3, rowspan=6, padx=24, sticky="n")
     state_text = tk.StringVar(value="")
@@ -3250,7 +3356,7 @@ def window():
         if os.path.exists(STOP_FILE):
             os.remove(STOP_FILE)
         threading.Thread(target=send_job, args=({"max": limit, "keep": keep.get(), "cut": cut, "now": True, "sweep_gems": False,
-                               "sell": sell_ah.get()},),
+                               "sell": True},),
                          daemon=True).start()
         note("Starting (the first start after a restart takes about 15 seconds)...")
 
@@ -3267,6 +3373,15 @@ def window():
     ttk.Button(buttons, text="Start", command=start).pack(fill="x")
     ttk.Button(buttons, text="Stop", command=stop).pack(fill="x", pady=6)
     ttk.Button(buttons, text="Remove gems", command=gems).pack(fill="x")
+
+    def gray_to_shop():                        # user request, 2026-12-06: "sell all gray items to shop"
+        if os.path.exists(STOP_FILE):
+            os.remove(STOP_FILE)
+        threading.Thread(target=send_job, args=({"shop": True, "gray_only": True},), daemon=True).start()
+        note("Selling every gray item to the shop, page by page (open the auction house Sell tab, hands off the mouse; "
+             "F12 stops)...")
+
+    ttk.Button(buttons, text="Sell gray to shop", command=gray_to_shop).pack(fill="x", pady=6)
 
     def refresh_sales():
         try:
@@ -4065,10 +4180,12 @@ def sell_to_shop(game, r, c, item, value=None):
     return sold > 0 and not holds_item(cv2.cvtColor(game.grab(), cv2.COLOR_BGR2GRAY), r, c)
 
 
-def shop_sweep(game):
+def shop_sweep(game, gray_only=False):
     """the user's Sell to shop button: on each warehouse page, hover every item and send the gray ones, and the ones whose
     popup names a Deft or Wealth affix, to the shop, gems out first. Items the user keeps stay. Stops when the user touches the
-    mouse or keyboard, or on F12."""
+    mouse or keyboard, or on F12. gray_only (the window's Sell gray to shop button, the user 2026-12-06: "get rid of sell on
+    the auction house to sell all gray items to shop"): only gray cells, told from the page picture, so nothing else is
+    hovered."""
     global _target
     _target = game.rect["hwnd"]
     looked = sold = 0
@@ -4100,7 +4217,7 @@ def shop_sweep(game):
                     if stop_pressed():
                         print("stopped")
                         return
-                    if looks_kept(page, r, c):
+                    if looks_kept(page, r, c) or (gray_only and not gray_cell(page, r, c)):
                         continue
                     status("working", "looking for items to sell to the shop: page %d, row %d, column %d" % (
                         i + 1, r + 1, c + 1))
@@ -4121,9 +4238,10 @@ def shop_sweep(game):
                         print("page %d, row %d, column %d: a favorite (bookmarked), its Sell favorite items box is "
                               "unticked, leaving it" % (i + 1, r + 1, c + 1))
                         continue
-                    if kept_legendary(page, r, c, hover, x, popup_name(hover, x) or ""):
-                        print("page %d, row %d, column %d: a legendary item, its Sell legendary items box is unticked, "
-                              "leaving it" % (i + 1, r + 1, c + 1))
+                    rarity = kept_rarity(page, r, c, hover, x, popup_name(hover, x) or "")
+                    if rarity:
+                        print("page %d, row %d, column %d: a %s item, its Sell %s items box is unticked, leaving it"
+                              % (i + 1, r + 1, c + 1, rarity, rarity))
                         continue
                     value = (popup_prices(hover, x) or (None, None))[1]
                     name = "unknown item"
@@ -4339,7 +4457,7 @@ def serve():
                     remove_gems(game)
                     continue
                 if job.get("shop"):
-                    shop_sweep(game)
+                    shop_sweep(game, bool(job.get("gray_only")))
                     continue
                 if job.get("sweep_gems"):
                     remove_gems(game)
@@ -4409,6 +4527,7 @@ def main():
         print("list count:", listed_count(img))
         p = unit_price(img)
         print("unit price:", p, "-> would list at", new_price(p) if p else None)
+        print("market trend lowest:", trend_lowest(img), " price to start from:", base_price(img, p)[:2] if p else None)
         print("slots after listing:", dialog_slots(img))
         print("warehouse tab showing:", warehouse_showing(img), "claim showing:", claim_showing(img))
         print("sellable cells (row, column):", [(r + 1, c + 1) for r, c in sellable_cells(img)])

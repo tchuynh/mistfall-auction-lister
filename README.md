@@ -1,7 +1,7 @@
 # Mistfall Auction Lister
 
 A free, open-source auction house helper for **Mistfall Hunter** on Windows. It works through the items in your
-warehouse and lists them on the auction house a little under the price the game suggests. Listings that don't sell
+warehouse and lists them on the auction house a little under the cheapest copy already for sale. Listings that don't sell
 come back down and go up again for less, and it keeps your list full while you play.
 
 **Website:** https://tchuynh.github.io/mistfall-auction-lister/ · **Download:** [Releases](https://github.com/tchuynh/mistfall-auction-lister/releases/latest)
@@ -10,18 +10,25 @@ come back down and go up again for less, and it keeps your list full while you p
 
 ## Features
 
-- **Lists your warehouse for you.** It opens each item's List for Sale dialog, reads the game's suggested price, lowers
-  it by the percent you choose (5 by default), types it and presses List for Sale. It goes through every warehouse chest
+- **Lists your warehouse for you.** It opens each item's List for Sale dialog, reads the cheapest copy for sale (the
+  top of the Market Trend list), lowers it by the percent you choose (5 by default), types it and presses List for
+  Sale. When nobody else is selling one it starts from the game's Reference Price instead, and when the cheapest copy
+  is one of its own listings it matches that price rather than undercut itself. It goes through every warehouse chest
   and the Gem Warehouse.
 - **Keeps the list full.** When something sells, the freed slot is filled from the warehouse. A listing that hasn't sold
   in 15 minutes is taken down and put back up for less.
 - **Leaves your own listings alone.** Only listings the lister made itself are taken down. Anything you listed by hand
   stays up.
-- **Keeps what you want to keep.** There are boxes for legendary (gold) items, holy (red) items, favorites (bookmarked),
-  keys, elixirs, and gear your character can wear, by colour. A dropdown lists all 39 affixes as boxes: tick the
-  ones to keep (12 are ticked to start). A gem is kept only when every affix on it is ticked.
+- **Keeps what you want to keep.** There are boxes for legendary (gold), epic (purple), excellent (blue), holy (red)
+  and favorite (bookmarked) items, and gear your character can wear, by colour. One dropdown lists all 39 gem affixes
+  as boxes: tick the ones to keep (12 are ticked to start). A gem is kept only when every affix on it is ticked.
+  Another, **Don't sell these items**, holds keys, elixirs, soothing elixirs and the items it never lists.
 - **Clears out junk.** Gray items, and items with the Deft or Wealth affix, have their gems taken out and are sold to
-  the shop instead of listed.
+  the shop instead of listed. The **Sell gray to shop** button goes through every warehouse page and sells all the
+  gray items at once, without hovering anything else.
+- **Wastes no time on what it keeps.** Locked items (the chain mark) are passed over from the page picture alone. An
+  item it kept, or one the game won't open a sale dialog for, is remembered by its picture, even over a restart, so it
+  isn't looked at again until it changes or you change a box.
 - **Removes gems.** One button takes the gems out of every item in the warehouse.
 - **Sales and log tabs.** You can watch each listing and sale as it happens. A thin status strip on the game shows what
   it is doing.
@@ -31,6 +38,8 @@ come back down and go up again for less, and it keeps your list full while you p
 | Item | Default | Box in the window |
 |---|---|---|
 | Legendary items (gold background) | kept | Sell legendary items (gold) |
+| Epic items (purple background) | listed | Sell epic items (purple) |
+| Excellent items (blue background) | listed | Sell excellent items (blue) |
 | Holy items (red background) | kept | Sell holy items (red) |
 | Favorites (bookmark in the top right of the icon) | kept | Sell favorite items (bookmarked) |
 | Gold and purple gear your character can wear | kept | Sell gear your character can wear: Gold, Purple |
@@ -38,14 +47,16 @@ come back down and go up again for less, and it keeps your list full while you p
 | Gear your character can't wear (red X) | listed | always |
 | Gear your character can wear with a ticked affix | kept | Don't sell gems with these affixes (dropdown) |
 | Gems whose every affix is ticked | kept | Don't sell gems with these affixes (dropdown) |
-| Elixirs | kept | Sell elixirs |
-| Soothing elixirs | kept | Sell soothing elixirs |
-| Keys | listed | Sell keys |
+| Elixirs | kept | Don't sell these items: Elixirs |
+| Soothing elixirs | kept | Don't sell these items: Soothing elixirs |
+| Keys | listed | Don't sell these items: Keys |
 | Locked items (chain mark) | kept | always |
 | Rings, necklaces, amulets and pendants | listed, whatever their colour | (legendary, holy and ticked-affix ones are still kept) |
 
-The **Don't sell these items** dropdown keeps jars, traps, throwing daggers, nectars, berries, Eye of True Sight and
-tactical items, all ticked to start. Untick one to list it like any other item.
+The **Don't sell these items** dropdown also keeps jars, traps, throwing daggers, nectars, berries, Eye of True Sight
+and tactical items, all ticked to start. A ticked box keeps the item; untick it to list it like any other item. With
+**Sell epic items** or **Sell excellent items** ticked, purple and blue gear your character can wear still goes by the
+colour boxes under *Sell gear your character can wear*.
 
 ## Is it safe?
 
@@ -90,7 +101,8 @@ Gold from sales waits in the auction house for you to claim. The lister doesn't 
 ## Files it writes
 
 All next to the exe: `lister_settings.json` (your boxes), `sales_log.csv` (every listing and sale), `live_run.log` (what
-it did), and a few small state files. When something on screen isn't what it expects, it saves a screenshot
+it did), `lister_skipped.json` (the warehouse cells it passed over, so a restart doesn't look at them again; delete it
+to have everything looked at afresh), and a few small state files. When something on screen isn't what it expects, it saves a screenshot
 (`no_dialog.jpg`, `not_listed.jpg` and so on) so you can see why.
 
 ## Build from source

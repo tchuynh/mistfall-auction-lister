@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mistfall Auction Lister</title>
-<meta name="description" content="A free, open-source auction house helper for Mistfall Hunter on Windows. Lists your warehouse a little under the suggested price, relists what does not sell, and keeps what you choose.">
+<meta name="description" content="A free, open-source auction house helper for Mistfall Hunter on Windows. Lists your warehouse a little under the cheapest copy for sale, relists what does not sell, and keeps what you choose.">
 <link rel="icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -126,7 +126,7 @@ footer p{margin:0 0 6px}
 <header class="hero" id="top">
   <div>
     <h1>Mistfall Auction Lister</h1>
-    <p class="lede">Lists your whole warehouse on the Mistfall Hunter auction house a little under the suggested price. It puts back up what doesn't sell, and leaves alone everything you want to keep.</p>
+    <p class="lede">Lists your whole warehouse on the Mistfall Hunter auction house a little under the cheapest copy already for sale. It puts back up what doesn't sell, and leaves alone everything you want to keep.</p>
   </div>
   <div class="cta">
     <a class="btn gold" href="https://github.com/tchuynh/mistfall-auction-lister/releases/latest">Download for Windows</a>
@@ -148,7 +148,7 @@ footer p{margin:0 0 6px}
     </div>
   </div>
   <div class="ledger" id="ledger">
-    <div class="bar"><b>Your listings</b><span>5 percent under</span></div>
+    <div class="bar"><b>Your listings</b><span>5 percent under the cheapest</span></div>
   </div>
 </div>
 <p class="tiny">The example above is illustrative: item names and prices are made up.</p>
@@ -171,11 +171,12 @@ footer p{margin:0 0 6px}
   <div class="wrap">
     <h2>What it does</h2>
     <div class="feat">
-      <div class="card"><h3>Lists the warehouse</h3><p>Opens each item's List for Sale dialog, reads the game's suggested price, lowers it by your percent (5 by default), types it and lists it. It works through every chest and the Gem Warehouse.</p></div>
+      <div class="card"><h3>Lists the warehouse</h3><p>Opens each item's List for Sale dialog, reads the cheapest copy at the top of the Market Trend list, lowers it by your percent (5 by default), types it and lists it. With nobody else selling one, it starts from the game's Reference Price. It works through every chest and the Gem Warehouse.</p></div>
       <div class="card"><h3>Keeps the list full</h3><p>When something sells, the free slot is filled straight away. A listing still unsold after 15 minutes comes down and goes back up for less.</p></div>
       <div class="card"><h3>Leaves your listings alone</h3><p>It only takes down listings it made itself. Anything you listed by hand stays up, timed out or not.</p></div>
-      <div class="card"><h3>Keeps what you choose</h3><p>Boxes for legendary, holy and favorite items, keys, elixirs, and gear your character can wear, by colour. A dropdown holds all 39 gem affixes as boxes: a gem is kept only when every affix on it is ticked.</p></div>
-      <div class="card"><h3>Clears out junk</h3><p>Gray items, and items with the Deft or Wealth affix, have their gems taken out and are sold to the shop instead of cluttering the list.</p></div>
+      <div class="card"><h3>Keeps what you choose</h3><p>Boxes for legendary, epic, excellent, holy and favorite items, and gear your character can wear, by colour. One dropdown holds all 39 gem affixes as boxes (a gem is kept only when every affix on it is ticked); another holds keys, elixirs and the items it never lists.</p></div>
+      <div class="card"><h3>Clears out junk</h3><p>Gray items, and items with the Deft or Wealth affix, have their gems taken out and are sold to the shop instead of cluttering the list. The Sell gray to shop button clears every gray item at once.</p></div>
+      <div class="card"><h3>Wastes no time</h3><p>Locked items are passed over from the page picture alone, and anything it kept is remembered by its picture, even over a restart, so it is not hovered again.</p></div>
       <div class="card"><h3>Shows its work</h3><p>A Sales tab with every listing and sale, a running log, and a thin status strip on the game that says what it is doing. F12 stops it at any moment.</p></div>
     </div>
   </div>
@@ -184,10 +185,14 @@ footer p{margin:0 0 6px}
 <section id="window">
   <div class="wrap">
     <h2>The window</h2>
-    <p class="lead2">Set the percent, tick what to sell and press Start. Two dropdowns hold the long lists: the 39 gem affixes, and the items it never sells.</p>
+    <p class="lead2">Set the percent, tick what to sell and press Start. Two dropdowns hold the long lists: the 39 gem affixes, and the items it doesn't sell. Each opens as a panel of boxes over the window and stays open while you tick.</p>
     <figure class="shot wide">
       <img src="window-1x.png" srcset="window-1x.png 1x, window.png 2x" alt="The Mistfall Auction Lister window with the gem affix dropdown open, showing 39 affix boxes" width="900" height="701">
       <figcaption>The gem affix dropdown open. A gem is kept only when every affix on it is ticked; 12 are ticked to start.</figcaption>
+    </figure>
+    <figure class="shot wide" style="margin-top:28px">
+      <img src="window-items-1x.png" srcset="window-items-1x.png 1x, window-items.png 2x" alt="The Mistfall Auction Lister window with the Don't sell these items dropdown open: keys, elixirs, soothing elixirs, nectars, berries, jars and more" width="900" height="701" loading="lazy">
+      <figcaption>The Don't sell these items dropdown open. A ticked box keeps the item; keys start unticked, so they are listed.</figcaption>
     </figure>
   </div>
 </section>
@@ -206,10 +211,10 @@ footer p{margin:0 0 6px}
       <h3>Never sold, unless you untick it</h3>
       <p>The <b>Don't sell these items</b> dropdown starts with all of these ticked. Untick one and it is listed like anything else.</p>
       <ul class="chips" id="never"></ul>
-      <h3 style="margin-top:20px">Elixirs</h3>
-      <p><b>Sell elixirs</b> and <b>Sell soothing elixirs</b> are separate boxes, both unticked to start, so you can sell one kind and keep the other.</p>
-      <h3 style="margin-top:20px">Keys</h3>
-      <p><b>Sell keys</b> is ticked to start. Untick it to keep every key.</p>
+      <h3 style="margin-top:20px">Keys and elixirs</h3>
+      <p>Keys, Elixirs and Soothing elixirs are boxes in the same dropdown. Elixirs and soothing elixirs start ticked (kept), keys unticked (listed), so you can sell one kind of elixir and keep the other.</p>
+      <h3 style="margin-top:20px">Purple and blue</h3>
+      <p><b>Sell epic items (purple)</b> and <b>Sell excellent items (blue)</b> start ticked. Untick one to keep every item of that colour, gear or not.</p>
     </div>
   </div>
 </section>
@@ -279,7 +284,8 @@ footer p{margin:0 0 6px}
     now ? `<div class="row" style="--c:${c}"><div class="n">${n}<small>${why}</small></div><div class="p"><del>${f(was)}</del><b>${f(now)}</b></div></div>`
         : `<div class="row kept" style="--c:${c}"><div class="n">${n}<small>${why}</small></div><div class="p"><b>kept</b></div></div>`).join(""));
   const rules = [
-    ["Legendary items (gold background)", "keep"], ["Holy items (red background)", "keep"],
+    ["Legendary items (gold background)", "keep"], ["Epic items (purple background)", "sell"],
+    ["Excellent items (blue background)", "sell"], ["Holy items (red background)", "keep"],
     ["Favorites (bookmark on the icon)", "keep"], ["Gold and purple gear your character can wear", "keep"],
     ["Blue, green and gray gear your character can wear", "sell"], ["Gear your character can't wear (red X)", "sell"],
     ["Gear or gems carrying an affix you ticked", "keep"], ["Elixirs", "keep"], ["Soothing elixirs", "keep"], ["Keys", "sell"],
