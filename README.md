@@ -19,10 +19,11 @@ come back down and go up again for less, and it keeps your list full while you p
   in 15 minutes is taken down and put back up for less.
 - **Leaves your own listings alone.** Only listings the lister made itself are taken down. Anything you listed by hand
   stays up.
-- **Keeps what you want to keep.** There are boxes for legendary (gold), epic (purple), excellent (blue), holy (red)
-  and favorite (bookmarked) items, and gear your character can wear, by colour. One dropdown lists all 39 gem affixes
-  as boxes: tick the ones to keep (12 are ticked to start). A gem is kept only when every affix on it is ticked.
-  Another, **Don't sell these items**, holds keys, elixirs, soothing elixirs and the items it never lists.
+- **Keeps what you want to keep.** Three dropdowns of boxes hold the long lists. **Sell these items** has holy (red),
+  legendary (gold), epic (purple), excellent (blue) and favorite (bookmarked) items. **Don't sell gems with these
+  affixes** lists all 39 gem affixes: tick the ones to keep (12 are ticked to start), and a gem is kept only when every
+  affix on it is ticked. **Don't sell these items** holds keys, elixirs, soothing elixirs and the items it never lists.
+  Boxes below them choose which colours of gear your character can wear are sold, jewelry included.
 - **Clears out junk.** Gray items, and items with the Deft or Wealth affix, have their gems taken out and are sold to
   the shop instead of listed. The **Sell gray to shop** button goes through every warehouse page and sells all the
   gray items at once, without hovering anything else.
@@ -37,12 +38,12 @@ come back down and go up again for less, and it keeps your list full while you p
 
 | Item | Default | Box in the window |
 |---|---|---|
-| Legendary items (gold background) | kept | Sell legendary items (gold) |
-| Epic items (purple background) | listed | Sell epic items (purple) |
-| Excellent items (blue background) | listed | Sell excellent items (blue) |
-| Holy items (red background) | kept | Sell holy items (red) |
-| Favorites (bookmark in the top right of the icon) | kept | Sell favorite items (bookmarked) |
-| Gold and purple gear your character can wear | kept | Sell gear your character can wear: Gold, Purple |
+| Holy items (red background) | kept | Sell these items: Holy items (red) |
+| Legendary items (gold background) | kept | Sell these items: Legendary items (gold) |
+| Epic items (purple background) | listed | Sell these items: Epic items (purple) |
+| Excellent items (blue background) | listed | Sell these items: Excellent items (blue) |
+| Favorites (bookmark in the top right of the icon) | kept | Sell these items: Favorite items (bookmarked) |
+| Gold and purple gear your character can wear, jewelry included | kept | Sell gear your character can wear: Gold, Purple |
 | Blue, green and gray gear your character can wear | listed | Sell gear your character can wear: Blue, Green and gray |
 | Gear your character can't wear (red X) | listed | always |
 | Gear your character can wear with a ticked affix | kept | Don't sell gems with these affixes (dropdown) |
@@ -51,12 +52,13 @@ come back down and go up again for less, and it keeps your list full while you p
 | Soothing elixirs | kept | Don't sell these items: Soothing elixirs |
 | Keys | listed | Don't sell these items: Keys |
 | Locked items (chain mark) | kept | always |
-| Rings, necklaces, amulets and pendants | listed, whatever their colour | (legendary, holy and ticked-affix ones are still kept) |
+| Rings, necklaces, amulets and pendants | by their colour, as gear | Sell gear your character can wear (gold and purple kept to start) |
 
 The **Don't sell these items** dropdown also keeps jars, traps, throwing daggers, nectars, berries, Eye of True Sight
 and tactical items, all ticked to start. A ticked box keeps the item; untick it to list it like any other item. With
-**Sell epic items** or **Sell excellent items** ticked, purple and blue gear your character can wear still goes by the
-colour boxes under *Sell gear your character can wear*.
+**Epic items** or **Excellent items** ticked in *Sell these items*, purple and blue gear your character can wear still
+goes by the colour boxes under *Sell gear your character can wear*. A gold item is listed only when both its boxes
+are ticked: *Legendary items* and the *Gold* gear box.
 
 ## Is it safe?
 

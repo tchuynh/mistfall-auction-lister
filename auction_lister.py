@@ -141,6 +141,17 @@ KEEP_GEM_AFFIXES = tuple(sorted(LISTED_AFFIXES + (
     # on one database only
     "brotherhood", "carnivore", "lifebane", "powerful", "side by side", "siphon", "spirit spring", "wise")))
 DEFAULT_KEPT_AFFIXES = LISTED_AFFIXES          # ticked when nothing is saved yet, as the box started
+# The game names one gem affix Dominion ("Dominion Amethyst", "Dominion Seamless Moonstone"); the list has carried it as
+# Dominance since the sources disagreed (2026-12-05), and a Dominion heading was too far from it to match, so Dominion
+# gems went up while Dominance was ticked (a Dominion Amethyst at 110, 2026-12-06 10:42). Headings close to a name here
+# count as the affix it stands for; the dropdown shows it by the game's name
+AFFIX_SAME = {"dominion": "dominance"}
+AFFIX_SHOWN = {"dominance": "Dominion"}
+
+
+def same_affix(head):
+    """An affix heading as the list names it: Dominion (or a misread a letter off) is Dominance."""
+    return next((v for k, v in AFFIX_SAME.items() if difflib.SequenceMatcher(None, head, k).ratio() >= 0.8), head)
 # Since 2026-12-03 the window's boxes say which of these are kept, ticked meaning "don't sell", and a gem is kept only when
 # every affix it holds is ticked (the user: "if the gem has any affix not in the checked list, then it gets sold")
 # the user (2026-10-25, with a picture of the Affixes of their "purple new" loadout): "dont sell gems with these affixes", "unless
@@ -818,7 +829,7 @@ def unlisted_affix(affixes):
     picture of a Crusade Breastplate with Distant Ward): "if a your character item has an affix not in the affix list,
     make the lister list it on the ah". A heading read a letter off ("Stolc") still counts as the one it is closest to,
     and one shorter than 4 letters is taken for a misread."""
-    heads = [h.strip().lower() for h in affixes if re.fullmatch(r"\s*[a-z][a-z ]{3,}", h, re.I)]
+    heads = [same_affix(h.strip().lower()) for h in affixes if re.fullmatch(r"\s*[a-z][a-z ]{3,}", h, re.I)]
     return next((h.title() for h in heads if not difflib.get_close_matches(h, LISTED_AFFIXES, 1, 0.8)), "")
 
 
@@ -864,7 +875,7 @@ def kept_gem(affixes, tier):
     to, and one shorter than 4 letters is taken for a misread, as in unlisted_affix."""
     if tier is None:
         return ""
-    heads = [h.strip().lower() for h in affixes if re.fullmatch(r"\s*[a-z][a-z ]{3,}", h, re.I)]   # "Distant Ward" too
+    heads = [same_affix(h.strip().lower()) for h in affixes if re.fullmatch(r"\s*[a-z][a-z ]{3,}", h, re.I)]   # "Distant Ward" too
     keep = keep_gem_affixes()
     names = [difflib.get_close_matches(h, keep, 1, 0.8) for h in heads]
     if not heads or not all(names):
@@ -2098,8 +2109,11 @@ def sell_colour(colour):
 def kept_colour(img, r, c, name, gear=False):
     """The colour when this is gear the character can wear (no red X) of a colour whose Sell box is unticked, which the user
     keeps whatever its affixes: not listed, not sold to the shop. None otherwise, gear with a red X always included.
-    Jewelry keeps its own rule (Dominance and Retribution kept, the rest sold)."""
-    if not name or not (gear or is_gear(name)) or jewelry(name) is not None or red_x(img, r, c):
+    Jewelry too (user request, 2026-12-06: "i think the lister has been selling my gold jewelry", "dont sell gold necklaces, sell
+    gear your character can wear gold is unchecked", "gold is legendary"): a Shadow Amberflux Ring went for 1,246 and
+    Frostspeaker and Raven War Pendants went up, as every ring, necklace, amulet and pendant was listed whatever its
+    colour (2026-10-28, before these boxes) unless the Sell legendary items box kept it."""
+    if not name or not (gear or is_gear(name)) or red_x(img, r, c):
         return None
     colour = cell_colour(img, r, c)
     return colour if colour in SELL_COLOURS and not sell_colour(colour) else None
@@ -2109,7 +2123,7 @@ def ticked_affixes(affixes):
     """The item's own affix headings that are ticked in the window's Don't sell box (keep_gem_affixes), as text ("Stoic
     and Valor"), or "". A heading read a letter off still counts as the affix it is closest to; one shorter than 4
     letters is taken for a misread, as in unlisted_affix."""
-    heads = [h.strip().lower() for h in affixes if re.fullmatch(r"\s*[a-z][a-z ]{3,}", h, re.I)]
+    heads = [same_affix(h.strip().lower()) for h in affixes if re.fullmatch(r"\s*[a-z][a-z ]{3,}", h, re.I)]
     keep = keep_gem_affixes()
     hits = [difflib.get_close_matches(h, keep, 1, 0.8) for h in heads]
     return " and ".join(dict.fromkeys(h[0].title() for h in hits if h))
@@ -2814,7 +2828,7 @@ def listing_loop(game, limit, cut, keep):
                       "its Sell box says, passing over it without opening it" % (name or "unnamed", ticked))
                 skip_cell(grid, r, c, "wearable")
                 continue
-            colour = kept_colour(grid, r, c, name, gear) if kept is None else None
+            colour = kept_colour(grid, r, c, name, gear) if not kept else None     # jewelry too
             wearable = kept is None and name and wearable_kept(grid, r, c, name, gear)
             if kept or colour or (wearable and not other):
                 print("  %s: %s, passing over it without opening it" % (name, "Dominance or Retribution jewelry, kept"
@@ -2922,7 +2936,7 @@ def listing_loop(game, limit, cut, keep):
                 close_list(game)
                 continue
             kept = jewelry(name) if qty == 1 else None
-            colour = kept_colour(grid, r, c, name, gear) if kept is None and qty == 1 else None
+            colour = kept_colour(grid, r, c, name, gear) if not kept and qty == 1 else None     # jewelry too
             wearable = kept is None and qty == 1 and wearable_kept(grid, r, c, name, gear)   # the X and colour read off the
             # warehouse before the dialog blurred it. Before the shop and the gems: kept by the never-list whatever their
             # affixes, unless one is outside their list (other, off the popup); a colour they keeps, whatever its affixes
@@ -2937,8 +2951,7 @@ def listing_loop(game, limit, cut, keep):
                 print("  %s: gear your character can wear, but its %s affix is not in your list, so it goes on" % (
                     name, other))
             if kept is False:
-                print("  %s: jewelry, which is sold whatever its colour (every ring, necklace, amulet and pendant is listed since "
-                      "2026-10-28), so it goes on" % name)
+                print("  %s: jewelry of a colour whose Sell box is ticked, so it goes on" % name)
             keep_for = kept_gem(heads, gem_tier(shot, GRID_X[c], name))    # the popup gave no name, the dialog does
             if keep_for:
                 print("  %s: a gem with %s, kept, passing over it" % (name, keep_for))
@@ -3187,31 +3200,6 @@ def window():
     ttk.Checkbutton(top, text="Start from the first warehouse tab and go forward (unticked: from the last, going back)",
                     variable=first_tab, command=save_first_tab).grid(
         row=7, column=0, columnspan=5, sticky="w", pady=4)
-    kinds = ttk.Frame(top)                     # Sell legendary, epic, excellent, holy and favorite items, one under another
-    kinds.grid(row=2, column=4, rowspan=4, sticky="nw", pady=2)
-    legendary_var = tk.BooleanVar(value=read_json(SETTINGS, {}).get("sell_legendary", SELL_LEGENDARY))
-
-    def save_legendary():                      # the running lister reads it within a few seconds (sell_legendary)
-        write_json(SETTINGS, dict(read_json(SETTINGS, {}), sell_legendary=legendary_var.get()))
-    ttk.Checkbutton(kinds, text="Sell legendary items (gold)", variable=legendary_var, command=save_legendary).pack(
-        anchor="w", pady=2)
-    rarity_vars = {k: tk.BooleanVar(value=read_json(SETTINGS, {}).get("sell_" + k, d)) for k, d in SELL_RARITY.items()}
-
-    def save_rarity():                         # the running lister reads it within a few seconds (sell_rarity)
-        write_json(SETTINGS, dict(read_json(SETTINGS, {}), **{"sell_" + k: v.get() for k, v in rarity_vars.items()}))
-    for k, text in (("epic", "Sell epic items (purple)"), ("excellent", "Sell excellent items (blue)")):
-        ttk.Checkbutton(kinds, text=text, variable=rarity_vars[k], command=save_rarity).pack(anchor="w", pady=2)
-    holy_var = tk.BooleanVar(value=read_json(SETTINGS, {}).get("sell_holy", SELL_HOLY))
-
-    def save_holy():                           # the running lister reads it within a few seconds (sell_holy)
-        write_json(SETTINGS, dict(read_json(SETTINGS, {}), sell_holy=holy_var.get()))
-    ttk.Checkbutton(kinds, text="Sell holy items (red)", variable=holy_var, command=save_holy).pack(anchor="w", pady=2)
-    favorites_var = tk.BooleanVar(value=read_json(SETTINGS, {}).get("sell_favorites", SELL_FAVORITES))
-
-    def save_favorites():                      # the running lister reads it within a few seconds (sell_favorites)
-        write_json(SETTINGS, dict(read_json(SETTINGS, {}), sell_favorites=favorites_var.get()))
-    ttk.Checkbutton(kinds, text="Sell favorite items (bookmarked)", variable=favorites_var, command=save_favorites).pack(
-        anchor="w", pady=2)
     wearable = tk.BooleanVar(value=read_json(SETTINGS, {}).get("wearable", True))
 
     def save_wearable():                       # the running lister reads it within a few seconds (sell_wearable)
@@ -3291,7 +3279,7 @@ def window():
     def save_affixes():                        # the running lister reads it within a few seconds (keep_gem_affixes)
         write_json(SETTINGS, dict(read_json(SETTINGS, {}), keep_gem_affixes=[a for a, v in affix_vars.items() if v.get()]))
     dropdown(0, "Don't sell gems with these affixes", "(a gem with any affix not ticked is sold)",
-             {a: a.title() for a in KEEP_GEM_AFFIXES}, affix_vars, save_affixes, 4)
+             {a: AFFIX_SHOWN.get(a, a.title()) for a in KEEP_GEM_AFFIXES}, affix_vars, save_affixes, 4)
     # the user (2026-12-06): "sell keys elixirs soothing elixisrs should also be in checkbox drop down". Their Sell boxes
     # are boxes in this dropdown now, ticked to keep, and still the "keys", "elixirs" and "sell_soothing" settings
     sold_anyway = read_json(SETTINGS, {}).get("sell_anyway", [])
@@ -3306,6 +3294,19 @@ def window():
     names = {k: text for k, (text, _, _) in boxed.items()}
     names.update({k: never_name(k) for k in never_entries()})
     dropdown(1, "Don't sell these items", "(ticked: kept; untick one to sell it)", names, never_vars, save_never, 3)
+    # the user (2026-12-06): "put these in check box drop down, reorder so red is on top". The Sell legendary, epic,
+    # excellent, holy and favorite items boxes, rarest first; ticked still means sold, and the settings are the same
+    kinds = {"holy": ("Holy items (red)", "sell_holy", SELL_HOLY),
+             "legendary": ("Legendary items (gold)", "sell_legendary", SELL_LEGENDARY),
+             "epic": ("Epic items (purple)", "sell_epic", SELL_RARITY["epic"]),
+             "excellent": ("Excellent items (blue)", "sell_excellent", SELL_RARITY["excellent"]),
+             "favorites": ("Favorite items (bookmarked)", "sell_favorites", SELL_FAVORITES)}
+    kind_vars = {k: tk.BooleanVar(value=read_json(SETTINGS, {}).get(key, d)) for k, (_, key, d) in kinds.items()}
+
+    def save_kinds():                          # the running lister reads them within a few seconds (sell_holy and so on)
+        write_json(SETTINGS, dict(read_json(SETTINGS, {}), **{key: kind_vars[k].get() for k, (_, key, _) in kinds.items()}))
+    dropdown(2, "Sell these items", "(ticked: sold; unticked: kept)", {k: text for k, (text, _, _) in kinds.items()},
+             kind_vars, save_kinds, 1)
     buttons = ttk.Frame(top)
     buttons.grid(row=0, column=3, rowspan=6, padx=24, sticky="n")
     state_text = tk.StringVar(value="")

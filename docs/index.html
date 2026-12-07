@@ -174,7 +174,7 @@ footer p{margin:0 0 6px}
       <div class="card"><h3>Lists the warehouse</h3><p>Opens each item's List for Sale dialog, reads the cheapest copy at the top of the Market Trend list, lowers it by your percent (5 by default), types it and lists it. With nobody else selling one, it starts from the game's Reference Price. It works through every chest and the Gem Warehouse.</p></div>
       <div class="card"><h3>Keeps the list full</h3><p>When something sells, the free slot is filled straight away. A listing still unsold after 15 minutes comes down and goes back up for less.</p></div>
       <div class="card"><h3>Leaves your listings alone</h3><p>It only takes down listings it made itself. Anything you listed by hand stays up, timed out or not.</p></div>
-      <div class="card"><h3>Keeps what you choose</h3><p>Boxes for legendary, epic, excellent, holy and favorite items, and gear your character can wear, by colour. One dropdown holds all 39 gem affixes as boxes (a gem is kept only when every affix on it is ticked); another holds keys, elixirs and the items it never lists.</p></div>
+      <div class="card"><h3>Keeps what you choose</h3><p>Three dropdowns of boxes: the kinds to sell (holy, legendary, epic, excellent, favorite), all 39 gem affixes (a gem is kept only when every affix on it is ticked), and keys, elixirs and the items it never lists. Gear your character can wear, jewelry included, goes by its colour's box.</p></div>
       <div class="card"><h3>Clears out junk</h3><p>Gray items, and items with the Deft or Wealth affix, have their gems taken out and are sold to the shop instead of cluttering the list. The Sell gray to shop button clears every gray item at once.</p></div>
       <div class="card"><h3>Wastes no time</h3><p>Locked items are passed over from the page picture alone, and anything it kept is remembered by its picture, even over a restart, so it is not hovered again.</p></div>
       <div class="card"><h3>Shows its work</h3><p>A Sales tab with every listing and sale, a running log, and a thin status strip on the game that says what it is doing. F12 stops it at any moment.</p></div>
@@ -185,7 +185,7 @@ footer p{margin:0 0 6px}
 <section id="window">
   <div class="wrap">
     <h2>The window</h2>
-    <p class="lead2">Set the percent, tick what to sell and press Start. Two dropdowns hold the long lists: the 39 gem affixes, and the items it doesn't sell. Each opens as a panel of boxes over the window and stays open while you tick.</p>
+    <p class="lead2">Set the percent, tick what to sell and press Start. Three dropdowns hold the long lists: the 39 gem affixes, the items it doesn't sell, and the kinds it sells. Each opens as a panel of boxes over the window and stays open while you tick.</p>
     <figure class="shot wide">
       <img src="window-1x.png" srcset="window-1x.png 1x, window.png 2x" alt="The Mistfall Auction Lister window with the gem affix dropdown open, showing 39 affix boxes" width="900" height="701">
       <figcaption>The gem affix dropdown open. A gem is kept only when every affix on it is ticked; 12 are ticked to start.</figcaption>
@@ -193,6 +193,10 @@ footer p{margin:0 0 6px}
     <figure class="shot wide" style="margin-top:28px">
       <img src="window-items-1x.png" srcset="window-items-1x.png 1x, window-items.png 2x" alt="The Mistfall Auction Lister window with the Don't sell these items dropdown open: keys, elixirs, soothing elixirs, nectars, berries, jars and more" width="900" height="701" loading="lazy">
       <figcaption>The Don't sell these items dropdown open. A ticked box keeps the item; keys start unticked, so they are listed.</figcaption>
+    </figure>
+    <figure class="shot wide" style="margin-top:28px">
+      <img src="window-kinds-1x.png" srcset="window-kinds-1x.png 1x, window-kinds.png 2x" alt="The Mistfall Auction Lister window with the Sell these items dropdown open: holy, legendary, epic, excellent and favorite items" width="900" height="701" loading="lazy">
+      <figcaption>The Sell these items dropdown open, rarest first. A ticked box sells that kind; epic and excellent start ticked.</figcaption>
     </figure>
   </div>
 </section>
@@ -213,8 +217,8 @@ footer p{margin:0 0 6px}
       <ul class="chips" id="never"></ul>
       <h3 style="margin-top:20px">Keys and elixirs</h3>
       <p>Keys, Elixirs and Soothing elixirs are boxes in the same dropdown. Elixirs and soothing elixirs start ticked (kept), keys unticked (listed), so you can sell one kind of elixir and keep the other.</p>
-      <h3 style="margin-top:20px">Purple and blue</h3>
-      <p><b>Sell epic items (purple)</b> and <b>Sell excellent items (blue)</b> start ticked. Untick one to keep every item of that colour, gear or not.</p>
+      <h3 style="margin-top:20px">Sell these items</h3>
+      <p>A third dropdown, rarest first: Holy items (red), Legendary items (gold), Epic items (purple), Excellent items (blue) and Favorite items (bookmarked). Ticked means sold. Epic and Excellent start ticked; untick one to keep every item of that colour, gear or not.</p>
     </div>
   </div>
 </section>
@@ -286,11 +290,11 @@ footer p{margin:0 0 6px}
   const rules = [
     ["Legendary items (gold background)", "keep"], ["Epic items (purple background)", "sell"],
     ["Excellent items (blue background)", "sell"], ["Holy items (red background)", "keep"],
-    ["Favorites (bookmark on the icon)", "keep"], ["Gold and purple gear your character can wear", "keep"],
+    ["Favorites (bookmark on the icon)", "keep"], ["Gold and purple gear your character can wear, jewelry included", "keep"],
     ["Blue, green and gray gear your character can wear", "sell"], ["Gear your character can't wear (red X)", "sell"],
     ["Gear or gems carrying an affix you ticked", "keep"], ["Elixirs", "keep"], ["Soothing elixirs", "keep"], ["Keys", "sell"],
     ["Items on the never-sell list", "keep"],
-    ["Rings, necklaces, amulets and pendants", "sell"], ["Gray items, Deft or Wealth items", "shop"]
+    ["Blue and green rings, necklaces, amulets and pendants", "sell"], ["Gray items, Deft or Wealth items", "shop"]
   ];
   const word = {keep: "kept", sell: "listed", shop: "sold to the shop"};
   document.getElementById("never").innerHTML = ["Crystal Nectar", "Heather Nectar", "Wild Berries", "Tactical items",
