@@ -175,7 +175,7 @@ footer p{margin:0 0 6px}
       <div class="card"><h3>Keeps the list full</h3><p>When something sells, the free slot is filled straight away. A listing still unsold after 15 minutes comes down and goes back up for less.</p></div>
       <div class="card"><h3>Leaves your listings alone</h3><p>It only takes down listings it made itself. Anything you listed by hand stays up, timed out or not.</p></div>
       <div class="card"><h3>Keeps what you choose</h3><p>Three dropdowns of boxes: the kinds to sell (holy, legendary, epic, excellent, favorite), all 39 gem affixes (a gem is kept only when every affix on it is ticked), and keys, elixirs and the items it never lists. Gear your character can wear, jewelry included, goes by its colour's box.</p></div>
-      <div class="card"><h3>Clears out junk</h3><p>Gray items, and items with the Deft or Wealth affix, have their gems taken out and are sold to the shop instead of cluttering the list. The Sell gray to shop button clears every gray item at once.</p></div>
+      <div class="card"><h3>Clears out junk</h3><p>Gray and green (rare) items, and items with the Deft or Wealth affix, have their gems taken out and are sold to the shop instead of cluttering the list. Green items already listed come down and go to the shop too. The Sell gray and green to shop button clears every gray and green item at once.</p></div>
       <div class="card"><h3>Wastes no time</h3><p>Locked items are passed over from the page picture alone, and anything it kept is remembered by its picture, even over a restart, so it is not hovered again.</p></div>
       <div class="card"><h3>Shows its work</h3><p>A Sales tab with every listing and sale, a running log, and a thin status strip on the game that says what it is doing. F12 stops it at any moment.</p></div>
     </div>
@@ -271,12 +271,12 @@ footer p{margin:0 0 6px}
     if (k === "u") { up++; return `<div class="cell up" style="--r:${C.b};--d:${(up * .9).toFixed(1)}s"><i></i></div>`; }
     if (k === "x") return `<div class="cell x" style="--r:${C.p}"><i></i></div>`;
     const keep = rnd() < .07 && k !== "g" ? " keep" : "";
-    const lift = (k === "b" || k === "n" || k === "y") && rnd() < .14 ? " up" : "";
+    const lift = (k === "b" || k === "p") && rnd() < .14 ? " up" : "";
     if (lift) up++;
     return `<div class="cell${keep}${lift}" style="--r:${C[k]};--d:${(up * .9).toFixed(1)}s"><i></i></div>`;
   }).join("");
   const rows = [
-    ["Rare Iron Greaves", "blue gear", "var(--blue)", 420, 399],
+    ["Iron Greaves", "blue gear", "var(--blue)", 420, 399],
     ["Valor Moonstone", "gem with an unticked affix", "var(--purple)", 260, 247],
     ["Ashen Hood", "gear with a red X", "var(--purple)", 1180, 1121],
     ["Warden Ring", "jewelry", "var(--blue)", 300, 285],
@@ -291,10 +291,10 @@ footer p{margin:0 0 6px}
     ["Legendary items (gold background)", "keep"], ["Epic items (purple background)", "sell"],
     ["Excellent items (blue background)", "sell"], ["Holy items (red background)", "keep"],
     ["Favorites (bookmark on the icon)", "keep"], ["Gold and purple gear your character can wear, jewelry included", "keep"],
-    ["Blue, green and gray gear your character can wear", "sell"], ["Gear your character can't wear (red X)", "sell"],
+    ["Blue gear your character can wear", "sell"], ["Green and gray gear your character can wear", "shop"], ["Gear your character can't wear (red X)", "sell"],
     ["Gear or gems carrying an affix you ticked", "keep"], ["Elixirs", "keep"], ["Soothing elixirs", "keep"], ["Keys", "sell"],
     ["Items on the never-sell list", "keep"],
-    ["Blue and green rings, necklaces, amulets and pendants", "sell"], ["Gray items, Deft or Wealth items", "shop"]
+    ["Blue rings, necklaces, amulets and pendants", "sell"], ["Gray and green (rare) items, Deft or Wealth items", "shop"]
   ];
   const word = {keep: "kept", sell: "listed", shop: "sold to the shop"};
   document.getElementById("never").innerHTML = ["Crystal Nectar", "Heather Nectar", "Wild Berries", "Tactical items",

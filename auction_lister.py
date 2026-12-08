@@ -1306,9 +1306,10 @@ def red_x(img, r, c):
 
 
 # the hue round the item of each tinted rarity (OpenCV's 0 to 180), measured 2026-11-22 on no_dialog.jpg and the user's two
-# Storage Box pictures: gold (Legendary) 11 to 15, purple (Epic) 132 to 145, blue (Rare) 102 to 103, green 63 to 70.
-# The orange and red of some materials (6 and 7) is none of these
-CELL_COLOURS = {"gold": (9, 22), "green": (50, 80), "blue": (95, 112), "purple": (125, 155)}
+# Storage Box pictures: gold (Legendary) 11 to 15, purple (Epic) 132 to 145, blue (Excellent) 102 to 103, green (Rare,
+# the user 2026-12-08) 63 to 74, and 51 to 52 behind a green item's row on the Sell tab. The orange and red of some materials
+# (6 and 7) is none of these
+CELL_COLOURS = {"gold": (9, 22), "green": (40, 85), "blue": (95, 112), "purple": (125, 155)}
 
 
 def cell_colour(img, r, c):
@@ -1759,10 +1760,10 @@ def row_listing(img, by):
     return read_text(img, name_box).strip() or "unknown item", int(digits) if digits else None
 
 
-def delist_row(game, img, at=None):
+def delist_row(game, img, at=None, relist=True):
     """Take a listing off the auction house, the top one unless at is its Delist button, confirming that the deposit
     is lost. True when the count went down. Its price goes in RELIST so the listing step can list it again from that
-    price instead of the average."""
+    price instead of the average; not with relist False (a green one, which goes to the shop instead)."""
     count = listed_count(img)
     item, price = row_listing(img, at[1] if at else LISTED_NAME_BOX[3] + 3)
 
@@ -1792,7 +1793,7 @@ def delist_row(game, img, at=None):
     mine = drop_listing(item, price)
     if price and mine.get("price"):
         price = mine["price"]                  # one unit's, when the row showed a whole stack's
-    if price and not never_list(item) and not jar_kept(item):   # one you keep, or a jar,
+    if relist and price and not never_list(item) and not jar_kept(item):   # one you keep, or a jar,
         # does not go back up, so no slot is held for it
         write_json(RELIST, read_json(RELIST, []) + [[item, price, time.time(), mine.get("average")]])
     _empty_pages.clear()                       # it comes back to the warehouse: look at every page again, also when its
@@ -1964,7 +1965,10 @@ def stale_listings(game):
                         "not one the lister listed (its price did not read)" if not price else
                         "not one the lister listed (your own)"))
                 continue
-            if expired:
+            green = green_row(img, bx, by) and green_name_ok(item)
+            if green:                           # user request, 2026-12-08: "sell green items to shop"
+                print("  %s at %s is green (rare), taking it off to sell to the shop" % (item, price))
+            elif expired:
                 print("  %s at %s reads \"Transaction timed out\", taking it off to list again" % (item, price))
             elif age < STALE_AFTER:
                 due = min(due, STALE_AFTER - age)
@@ -1978,7 +1982,7 @@ def stale_listings(game):
             else:
                 print("  %s at %s has been up %d minutes without selling, taking it off to list again for less" % (
                     item, price, age // 60))
-            if not delist_row(game, img, (bx, by)):
+            if not delist_row(game, img, (bx, by), relist=not green):
                 print("  the Delist button did not take it off (picture in delist.jpg; the game refuses while the "
                       "warehouse is full), looking again in 10 minutes")
                 due, ok = 600, False
@@ -2246,11 +2250,10 @@ def kept_legendary(img, r, c, hover=None, x=None, name=""):
 
 # user request, 2026-12-06: "add check box for sell epic items (purple)", "and sell excellent item (blue)". Like the Sell
 # legendary items box: unticked, every item of that rarity is kept, gear or not (a gem goes by the gem list). Read off
-# the hover popup's quality line ("Epic Greatsword", "Excellent Necklace", and "Rare" taken for blue as CELL_COLOURS
-# has it) and, when that line does not read, the cell's colour. Both ticked to start, so nothing changes until one is
+# the hover popup's quality line ("Epic Greatsword", "Excellent Necklace"; "Rare" is green, the user 2026-12-08) and, when that line does not read, the cell's colour. Both ticked to start, so nothing changes until one is
 # unticked; ticked, usable gear of the colour still goes by its own box under Sell gear the character can wear
 SELL_RARITY = {"epic": True, "excellent": True}
-RARITY_WORDS = {"epic": ("epic",), "excellent": ("excellent", "rare")}
+RARITY_WORDS = {"epic": ("epic",), "excellent": ("excellent",)}
 RARITY_COLOURS = {"epic": "purple", "excellent": "blue"}
 _rarity = [0.0, dict(SELL_RARITY)]             # when SETTINGS was last read, and the two boxes
 
@@ -2276,6 +2279,37 @@ def kept_rarity(img, r, c, hover=None, x=None, name=""):
     quality = popup_quality(hover, x) if hover is not None else None
     colour = None if quality else cell_colour(img, r, c)
     return next((k for k in off if (quality in RARITY_WORDS[k] if quality else colour == RARITY_COLOURS[k])), "")
+
+
+# user request, 2026-12-08: "sell green items to shop, they are 'rare' items", with three green Charred items (Spiritwood Pin,
+# Ornate Wooden Box, Needle Case) holding auction slots at 64 to 128 that a vendor pays 57 a unit for. Green goes to the
+# shop as gray does, after every keep rule. Not gems, whose worth is in their affixes, and not keys or elixirs, which
+# keep their own boxes (unticked there, they go up: a Fine Einherjar Grave Ship Key went up at 674 against 377 at a vendor)
+GREEN_NOT_SHOP = ("key", "keys", "elixir", "elixirs")
+ROW_GREEN = (40, 85)                            # the hue behind a green listing row (51 to 52; gold 9 to 17, blue 101, purple 142)
+
+
+def green_name_ok(name):
+    """Whether a green item of this name may go to the shop (not a key, an elixir or a gem)."""
+    words = re.findall(r"[a-z]+", (name or "").lower())
+    return not any(w in GREEN_NOT_SHOP for w in words) and not (words and words[-1] in GEM_WORDS)
+
+
+def green_item(img, r, c, hover=None, x=None, name=""):
+    """Whether this warehouse item is green (Rare) and goes to the shop: the popup's quality line when it reads, else the
+    cell's colour, as kept_rarity tells them."""
+    if not green_name_ok(name) or (hover is not None and gem_tier(hover, x, name or "") is not None):
+        return False
+    quality = popup_quality(hover, x) if hover is not None else None
+    return quality == "rare" if quality else cell_colour(img, r, c) == "green"
+
+
+def green_row(img, bx, by):
+    """Whether the listing row whose Delist button is centred at (bx, by) is of a green item: the colour behind its
+    picture, at the row's left end (measured on the user's picture of 2026-12-08, stale_look.jpg and delist.jpg)."""
+    hsv = cv2.cvtColor(img[by - 95:by + 45, bx - 1225:bx - 1100], cv2.COLOR_BGR2HSV).reshape(-1, 3)
+    tinted = hsv[hsv[:, 1] > 60]
+    return len(tinted) >= 0.5 * len(hsv) and ROW_GREEN[0] <= float(np.median(tinted[:, 0])) <= ROW_GREEN[1]
 
 
 _gem_affixes = [0.0, ()]                       # when SETTINGS was last read, and the gem affixes the user keeps
@@ -2856,8 +2890,10 @@ def listing_loop(game, limit, cut, keep):
                 skip_cell(grid, r, c, "kept gem")
                 continue
             affix = affix or (shop_affix(name) if name else None)
-            if name and (affix or gray_cell(grid, r, c)):
-                print("  %s: %s, selling it to the shop without opening it" % (name, "a %s affix" % affix.title() if affix else "gray"))
+            shade = None if affix or not name else "gray" if gray_cell(grid, r, c) else (
+                "green (rare)" if green_item(grid, r, c, hover, GRID_X[c], name) else None)
+            if name and (affix or shade):
+                print("  %s: %s, selling it to the shop without opening it" % (name, "a %s affix" % affix.title() if affix else shade))
                 if _shop_off[0] or not sell_to_shop(game, r, c, name, value):
                     skip_cell(grid, r, c, "shop")
                 continue
@@ -2959,8 +2995,10 @@ def listing_loop(game, limit, cut, keep):
                 close_list(game)
                 continue
             affix = affix or shop_affix(name)
-            if affix or gray_cell(grid, r, c):      # the user's call: these go to the shop, never up
-                print("  %s: %s, selling it to the shop instead" % (name, "a %s affix" % affix.title() if affix else "gray"))
+            shade = None if affix else "gray" if gray_cell(grid, r, c) else (
+                "green (rare)" if green_item(grid, r, c, name=name) else None)
+            if affix or shade:                      # the user's call: these go to the shop, never up
+                print("  %s: %s, selling it to the shop instead" % (name, "a %s affix" % affix.title() if affix else shade))
                 tap("esc")
                 wait_for(game, lambda i: not dialog_open(i), 1.5)
                 if _shop_off[0] or not sell_to_shop(game, r, c, name, value):
@@ -3375,14 +3413,14 @@ def window():
     ttk.Button(buttons, text="Stop", command=stop).pack(fill="x", pady=6)
     ttk.Button(buttons, text="Remove gems", command=gems).pack(fill="x")
 
-    def gray_to_shop():                        # user request, 2026-12-06: "sell all gray items to shop"
+    def gray_to_shop():                        # user request, 2026-12-06: "sell all gray items to shop"; 2026-12-08: green too
         if os.path.exists(STOP_FILE):
             os.remove(STOP_FILE)
         threading.Thread(target=send_job, args=({"shop": True, "gray_only": True},), daemon=True).start()
-        note("Selling every gray item to the shop, page by page (open the auction house Sell tab, hands off the mouse; "
+        note("Selling every gray and green item to the shop, page by page (open the auction house Sell tab, hands off the mouse; "
              "F12 stops)...")
 
-    ttk.Button(buttons, text="Sell gray to shop", command=gray_to_shop).pack(fill="x", pady=6)
+    ttk.Button(buttons, text="Sell gray and green to shop", command=gray_to_shop).pack(fill="x", pady=6)
 
     def refresh_sales():
         try:
@@ -4186,7 +4224,7 @@ def shop_sweep(game, gray_only=False):
     popup names a Deft or Wealth affix, to the shop, gems out first. Items the user keeps stay. Stops when the user touches the
     mouse or keyboard, or on F12. gray_only (the window's Sell gray to shop button, the user 2026-12-06: "get rid of sell on
     the auction house to sell all gray items to shop"): only gray cells, told from the page picture, so nothing else is
-    hovered."""
+    hovered. Green (Rare) items go too, and with gray_only the green cells are hovered as well (user request, 2026-12-08)."""
     global _target
     _target = game.rect["hwnd"]
     looked = sold = 0
@@ -4218,7 +4256,8 @@ def shop_sweep(game, gray_only=False):
                     if stop_pressed():
                         print("stopped")
                         return
-                    if looks_kept(page, r, c) or (gray_only and not gray_cell(page, r, c)):
+                    if looks_kept(page, r, c) or (gray_only and not gray_cell(page, r, c)
+                                                  and cell_colour(page, r, c) != "green"):
                         continue
                     status("working", "looking for items to sell to the shop: page %d, row %d, column %d" % (
                         i + 1, r + 1, c + 1))
@@ -4228,8 +4267,9 @@ def shop_sweep(game, gray_only=False):
                     hover = game.grab()
                     looked += 1
                     gray_one = gray_cell(page, r, c)
-                    affix = None if gray_one else shop_affix(" ".join(popup_affixes(hover, x)))
-                    if not affix and not gray_one:
+                    green_one = not gray_one and green_item(page, r, c, hover, x, popup_name(hover, x) or "")
+                    affix = None if gray_one or green_one else shop_affix(" ".join(popup_affixes(hover, x)))
+                    if not affix and not gray_one and not green_one:
                         continue
                     if kept_holy(page, r, c, hover, x):
                         print("page %d, row %d, column %d: a holy item, its Sell holy items box is unticked, leaving it"
@@ -4252,12 +4292,16 @@ def shop_sweep(game, gray_only=False):
                         tap("esc")
                         wait_for(game, lambda img: not dialog_open(img), 1.5)
                     print("page %d, row %d, column %d: %s, %s" % (i + 1, r + 1, c + 1, name,
-                                                                  "a %s affix" % affix.title() if affix else "gray"))
+                                                                  "a %s affix" % affix.title() if affix else
+                                                                  "green (rare)" if green_one else "gray"))
                     if name == "unknown item":         # the user's keep rules cannot be checked
                         print("  could not read its name, leaving it")
                         continue
                     if never_list(name):
                         print("  kept by the never-list, leaving it")
+                        continue
+                    if green_one and not green_name_ok(name):
+                        print("  a key, elixir or gem goes by its own box, not to the shop for being green, leaving it")
                         continue
                     colour = kept_colour(page, r, c, name, popup_gear(hover, x))
                     if colour:
@@ -4505,7 +4549,7 @@ def main():
     ap.add_argument("--delist", type=int, default=0, help="with --go: first take this many listings off, from the top")
     ap.add_argument("--look", action="store_true", help="have the server save a picture of the Trading Record tab")
     ap.add_argument("--gems", action="store_true", help="have the server remove the gems from every item in the warehouse")
-    ap.add_argument("--shop", action="store_true", help="have the server sell every gray, Deft or Wealth item to the shop, gems out first")
+    ap.add_argument("--shop", action="store_true", help="have the server sell every gray, green (rare), Deft or Wealth item to the shop, gems out first")
     ap.add_argument("--overlay", action="store_true", help="show the status strip on the game (the server starts this)")
     args = ap.parse_args()
     if args.overlay:
@@ -4518,7 +4562,7 @@ def main():
         print("asked the lister server to remove gems" if send_job({"gems": True}) else "no lister server and no scheduled task")
         return
     if args.shop:
-        print("asked the lister server to sell gray, Deft and Wealth items" if send_job({"shop": True}) else
+        print("asked the lister server to sell gray, green, Deft and Wealth items" if send_job({"shop": True}) else
               "no lister server and no scheduled task")
         return
     cut = args.percent / 100
