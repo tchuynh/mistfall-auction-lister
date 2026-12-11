@@ -16,7 +16,9 @@ come back down and go up again for less, and it keeps your list full while you p
   is one of its own listings it matches that price rather than undercut itself. It goes through every warehouse chest
   and the Gem Warehouse.
 - **Keeps the list full.** When something sells, the freed slot is filled from the warehouse. A listing that hasn't sold
-  in 15 minutes is taken down and put back up for less.
+  in 15 minutes is taken down and put back up for less, unless it is already the cheapest on the market: then it
+  stays up, and every 2 hours it comes down to look at the market again, going back up at the same price while still
+  the cheapest and under the new lowest once someone undercuts it.
 - **Leaves your own listings alone.** Only listings the lister made itself are taken down. Anything you listed by hand
   stays up.
 - **Keeps what you want to keep.** Three dropdowns of boxes hold the long lists. **Sell these items** has holy (red),
