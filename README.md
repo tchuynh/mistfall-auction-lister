@@ -25,8 +25,9 @@ come back down and go up again for less, and it keeps your list full while you p
   affix on it is ticked. **Don't sell these items** holds keys, elixirs, soothing elixirs and the items it never lists.
   Boxes below them choose which colours of gear your character can wear are sold, jewelry included.
 - **Clears out junk.** Gray items, green (rare) items, and items with the Deft or Wealth affix, have their gems taken
-  out and are sold to the shop instead of listed. A green item the lister listed earlier is taken down and sold to the
-  shop too. The **Sell gray and green to shop** button goes through every warehouse page and sells all the gray and
+  out and are sold to the shop instead of listed. A gray or green item the lister listed earlier is taken down and sold
+  to the shop too. A big item that hides its cell's colour is still told apart by the strip above it, or by its
+  popup reading Normal. The **Sell gray and green to shop** button goes through every warehouse page and sells all the gray and
   green items at once, without hovering anything else.
 - **Wastes no time on what it keeps.** Locked items (the chain mark) are passed over from the page picture alone. An
   item it kept, or one the game won't open a sale dialog for, is remembered by its picture, even over a restart, so it

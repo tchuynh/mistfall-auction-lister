@@ -775,7 +775,7 @@ def popup_gear(img, x):
                for _, t in lines)
 
 
-QUALITY_WORDS = ("holy", "legendary", "epic", "rare", "excellent", "fine", "common", "uncommon")
+QUALITY_WORDS = ("holy", "legendary", "epic", "rare", "excellent", "fine", "common", "uncommon", "normal")
 
 
 def popup_quality(img, x):
@@ -1278,6 +1278,10 @@ def holds_item(gray, r, c):
     return np.percentile(gray[y - CELL_IN:y + CELL_IN, x - CELL_IN:x + CELL_IN], 95) > SELLABLE_P95 and not locked(gray, x, y)
 
 
+GRAY_TOP = (50, 42)                             # the strip of a warehouse cell above its item, rows above the centre
+GRAY_TOP_COLOUR, GRAY_TOP_BRIGHT = 15, 30       # gray: colour 0, brightness 14 there; tinted cells colour 74 and up
+
+
 def gray_cell(img, r, c):
     """Whether this warehouse cell has the gray background the user sells to the shop ("make it sell to shop these gray
     items as well", gray_items.png): nearly colourless and dark round the item, white smoke in the bottom-left corner.
@@ -1288,8 +1292,15 @@ def gray_cell(img, r, c):
     ring = np.ones(hsv.shape[:2], bool)
     ring[12:68, 12:64] = False                 # round the item, not on it
     corner = hsv[56:78, 2:22]
-    return (hsv[ring][:, 1].mean() < GRAY_COLOUR and 16 <= hsv[ring][:, 2].mean() <= 32
-            and np.percentile(corner[..., 2], 90) >= 28 and corner[..., 1].mean() < GRAY_COLOUR)
+    if (hsv[ring][:, 1].mean() < GRAY_COLOUR and 16 <= hsv[ring][:, 2].mean() <= 32
+            and np.percentile(corner[..., 2], 90) >= 28 and corner[..., 1].mean() < GRAY_COLOUR):
+        return True
+    # a big item spills over that ring: a Charred Tarred Rope (brown, filling its cell) was listed at 33 on 2026-12-08
+    # (the user: "gray items not sold to the shop but listed in ah, first item is gray, normal"). The strip of the cell above
+    # the item is clear of it: saturation 0 on the user's eight, 74 and up on every gold, purple, blue and red cell of
+    # warehouse_grayed.png and gray_listed_rope.png (medians, so an item reaching into it does not count)
+    top = cv2.cvtColor(img[y - GRAY_TOP[0]:y - GRAY_TOP[1], x - 38:x + 38], cv2.COLOR_BGR2HSV).reshape(-1, 3)
+    return float(np.median(top[:, 1])) <= GRAY_TOP_COLOUR and float(np.median(top[:, 2])) <= GRAY_TOP_BRIGHT
 
 
 def red_x(img, r, c):
@@ -1965,9 +1976,11 @@ def stale_listings(game):
                         "not one the lister listed (its price did not read)" if not price else
                         "not one the lister listed (your own)"))
                 continue
-            green = green_row(img, bx, by) and green_name_ok(item)
-            if green:                           # user request, 2026-12-08: "sell green items to shop"
-                print("  %s at %s is green (rare), taking it off to sell to the shop" % (item, price))
+            green = (green_row(img, bx, by) and green_name_ok(item) and "green (rare)") or (
+                gray_row(img, bx, by) and "gray (normal)")
+            if green:                           # user request, 2026-12-08: "sell green items to shop", "gray items not sold to
+                # the shop but listed in ah"
+                print("  %s at %s is %s, taking it off to sell to the shop" % (item, price, green))
             elif expired:
                 print("  %s at %s reads \"Transaction timed out\", taking it off to list again" % (item, price))
             elif age < STALE_AFTER:
@@ -2287,6 +2300,23 @@ def kept_rarity(img, r, c, hover=None, x=None, name=""):
 # keep their own boxes (unticked there, they go up: a Fine Einherjar Grave Ship Key went up at 674 against 377 at a vendor)
 GREEN_NOT_SHOP = ("key", "keys", "elixir", "elixirs")
 ROW_GREEN = (40, 85)                            # the hue behind a green listing row (51 to 52; gold 9 to 17, blue 101, purple 142)
+
+
+def gray_item(img, r, c, hover=None, x=None):
+    """Whether this warehouse item is gray (Normal in the game, the user 2026-12-08): the popup's quality line when it reads,
+    else the cell (gray_cell)."""
+    quality = popup_quality(hover, x) if hover is not None else None
+    return quality == "normal" if quality else gray_cell(img, r, c)
+
+
+GRAY_ROW = (0.4, 40)                            # a gray listing row: under 40 percent coloured, colour under 40 (the user's
+# picture of 2026-12-08: 19 percent and 17 behind the Charred Tarred Rope, 82 percent and 107 up behind every other row)
+
+
+def gray_row(img, bx, by):
+    """Whether the listing row whose Delist button is centred at (bx, by) is of a gray item, read where green_row reads."""
+    hsv = cv2.cvtColor(img[by - 95:by + 45, bx - 1225:bx - 1100], cv2.COLOR_BGR2HSV).reshape(-1, 3)
+    return (hsv[:, 1] > 60).mean() < GRAY_ROW[0] and float(np.median(hsv[:, 1])) < GRAY_ROW[1]
 
 
 def green_name_ok(name):
@@ -2890,7 +2920,7 @@ def listing_loop(game, limit, cut, keep):
                 skip_cell(grid, r, c, "kept gem")
                 continue
             affix = affix or (shop_affix(name) if name else None)
-            shade = None if affix or not name else "gray" if gray_cell(grid, r, c) else (
+            shade = None if affix or not name else "gray" if gray_item(grid, r, c, hover, GRID_X[c]) else (
                 "green (rare)" if green_item(grid, r, c, hover, GRID_X[c], name) else None)
             if name and (affix or shade):
                 print("  %s: %s, selling it to the shop without opening it" % (name, "a %s affix" % affix.title() if affix else shade))
@@ -4266,7 +4296,7 @@ def shop_sweep(game, gray_only=False):
                     wait_for(game, lambda img: popup_prices(img, x) is not None, 1.5)
                     hover = game.grab()
                     looked += 1
-                    gray_one = gray_cell(page, r, c)
+                    gray_one = gray_item(page, r, c, hover, x)
                     green_one = not gray_one and green_item(page, r, c, hover, x, popup_name(hover, x) or "")
                     affix = None if gray_one or green_one else shop_affix(" ".join(popup_affixes(hover, x)))
                     if not affix and not gray_one and not green_one:
