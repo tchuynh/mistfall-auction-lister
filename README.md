@@ -1,8 +1,8 @@
 # Mistfall Auction Lister
 
 A free, open-source auction house helper for **Mistfall Hunter** on Windows. It works through the items in your
-warehouse and lists them on the auction house a little under the cheapest copy already for sale. Listings that don't sell
-come back down and go up again for less, and it keeps your list full while you play.
+warehouse and lists them on the auction house a little under the cheapest copy already for sale, and it keeps your list
+full while you play.
 
 **Website:** https://tchuynh.github.io/mistfall-auction-lister/ · **Download:** [Releases](https://github.com/tchuynh/mistfall-auction-lister/releases/latest)
 
@@ -11,14 +11,15 @@ come back down and go up again for less, and it keeps your list full while you p
 ## Features
 
 - **Lists your warehouse for you.** It opens each item's List for Sale dialog, reads the cheapest copy for sale (the
-  top of the Market Trend list), lowers it by the percent you choose (5 by default), types it and presses List for
-  Sale. When nobody else is selling one it starts from the game's Reference Price instead, and when the cheapest copy
-  is one of its own listings it matches that price rather than undercut itself. It goes through every warehouse chest
+  top of the Market Trend list, which holds only copies with the same affixes), lowers it by the percent you choose
+  (5 by default), types it and presses List for Sale. An item nobody else is selling is not listed: it stays in the
+  warehouse and is looked at again every 2 hours. When the cheapest copy is one of its own listings it matches that
+  price rather than undercut itself. The game's Reference Price is used only when the market's price does not read. It goes through every warehouse chest
   and the Gem Warehouse.
 - **Keeps the list full.** When something sells, the freed slot is filled from the warehouse. A listing that hasn't sold
-  in 15 minutes is taken down and put back up for less, unless it is already the cheapest on the market: then it
-  stays up, and every 2 hours it comes down to look at the market again, going back up at the same price while still
-  the cheapest and under the new lowest once someone undercuts it.
+  in 15 minutes and is no longer the cheapest is taken down and put back up under the current lowest by your percent.
+  One that is still the cheapest stays up, and every 2 hours it comes down to look at the market again; it never
+  undercuts its own old price.
 - **Leaves your own listings alone.** Only listings the lister made itself are taken down. Anything you listed by hand
   stays up.
 - **Keeps what you want to keep.** Three dropdowns of boxes hold the long lists. **Sell these items** has holy (red),

@@ -67,7 +67,8 @@ MARKET_BOX = (1385, 565, 2030, 603)            # "Market Lowest Price" box: the 
 REFERENCE_BOX = (1592, 696, 1800, 737)         # the number after "Reference Price" (starts right of the coin)
 TREND_ROW = (592, 438, 1310, 484)              # top row of the dialog's Market Trend list, right of its coin: the cheapest
                                                # copy for sale, with a green Lowest Price tag right of the number
-PRICE_SANITY = 3                               # pass over an item when the price to use is this many times off the game's guess
+PRICE_SANITY = 3                               # the lister's own old price read off a listing row is taken for a misread
+                                               # this many times off the game's guess (not the market's price: user request, 2026-12-12)
 PRICE_CLICK = (1705, 813)
 LIST_BUTTON = (1705, 1025)
 TITLE_BAR_BOX = (83, 32, 410, 83)              # "AUCTION HOUSE" heading
@@ -890,24 +891,23 @@ def base_price(img, guess, average=None, name=""):
     """(price to cut from, where it came from, the price to list at as it is or None, the lowest other seller's price:
     0 when nobody else is selling one, None when not known): the cheapest copy on the market,
     the top row of the dialog's Market Trend list (user request, 2026-12-06: "new rule instead of using the reference price use
-    the lowest price in the market see list in left menu"). The game's guess in the price field (the Reference Price,
-    the user's pick from 2026-10-20 until then) when nobody else is selling one, the dialog has gems set in it, or the
-    cheapest copy is PRICE_SANITY times off the guess (most likely a misread). When that cheapest copy is the lister's
-    own listing of it, the new one goes up at the same price instead of under it."""
+    the lowest price in the market see list in left menu"). That list holds only copies of the very same item with the
+    same affixes (user request, 2026-12-12), unlike the Market Lowest Price box (599 against the list's 744 on a Dragonhunter
+    Javelin), so it is taken however far it is from the guess (the user: "get rid of this rule", the PRICE_SANITY check on
+    it). The game's guess in the price field (the Reference Price) only when the list does not read or the dialog has
+    gems set in it. Nobody else selling one gives others 0 and the caller does not list it. When that cheapest copy is
+    the lister's own listing of it, the new one goes up at the same price instead of under it."""
     market = market_lowest(img)
     lowest = trend_lowest(img)
     shown = "average transaction %s, market lowest %s, game's guess %d" % (average or "none", market or "none", guess)
-    if lowest and guess / PRICE_SANITY <= lowest <= guess * PRICE_SANITY:
+    if lowest:
         if name and own_listing_at(name, lowest):
             return (lowest, "%s, the market's lowest %d is the lister's own listing, so matching it" % (shown, lowest),
                     lowest, None)
         return lowest, "%s, the market's lowest %d, starting from that" % (shown, lowest), None, lowest
-    if lowest:
-        return guess, "%s, the market's lowest %d is too far from the guess to trust, starting from the guess" % (
-            shown, lowest), None, None
     if lowest is None:
         return guess, "%s, the market's lowest did not read, starting from the guess" % shown, None, None
-    return guess, "%s, nobody else selling one, starting from the guess" % shown, None, 0
+    return guess, "%s, nobody else selling one" % shown, None, 0
 
 
 def unit_price(img):
@@ -1193,6 +1193,7 @@ STAY_SKIPPED = ("never list", "relist first", "no dialog", "did not go up", "wea
                                                 # change how these look (the wearable rings were all opened again on
                                                 # each refill, 2026-10-24)
 STAY_FOR = 20 * 60                              # after which a cell held by place is tried once more
+NO_MARKET_RECHECK = 2 * 3600                    # an item nobody else was selling is looked at again after this long
 
 
 # the user (2026-12-06): "make it skip those, it doesn't need to mouseover or click on them, it waistes too much time".
@@ -1390,6 +1391,8 @@ def sellable_cells(img, skip=()):
                 was, why, when = _skip[(page, r, c)]
                 if why == "relist first" and not _holding[0]:
                     pass                               # slots to spare: a held item may go up meanwhile, still noted
+                elif why == "no market" and time.time() - when >= NO_MARKET_RECHECK:
+                    del _skip[(page, r, c)]            # someone may be selling one by now
                 elif why == "queued" and time.time() - when >= STAY_FOR:
                     del _skip[(page, r, c)]            # the game has put it up by now, so what is there is another item
                     # or the same one back from a delist (two peridots taken off at 11:51 sat unlisted in their old
@@ -1908,8 +1911,9 @@ OWN_NAME_TIMED = 0.75
 _hand_noted = set()                              # the rows already said to be the user's this run, so each is said once
 # A listing that went up under every other seller's price (or with nobody else selling one) stays up past STALE_AFTER:
 # taking it off to list again for less only raced its own price down (user request, 2026-12-11: "it should stop dropping"). Every
-# CHEAPEST_RECHECK it comes off so the list dialog shows the market again: still the cheapest, it goes back up at the
-# same price; undercut, it goes up under the new lowest less the cut
+# CHEAPEST_RECHECK it comes off so the list dialog shows the market again, and it goes back up under the current lowest
+# by the user's margin: the same price while the market has not moved, lower once someone undercuts it, higher once the
+# cheaper ones have sold
 CHEAPEST_RECHECK = 2 * 3600
 _cheapest_noted = set()
 
@@ -3087,6 +3091,13 @@ def listing_loop(game, limit, cut, keep):
             continue
         base, where, same, others = base_price(img, p, average, name)
         old = relist_price(name, average, cut, base)
+        if others == 0:                         # user request, 2026-12-12: "if no one is selling one, dont sell it"
+            print("  %s: %s, so it is not listed (looked at again in %d hours)%s" % (
+                name, where, NO_MARKET_RECHECK // 3600, ", taken off at %d" % old if old else ""))
+            tap("esc")
+            skip_cell(grid, r, c, "no market")
+            wait_for(game, lambda i: not dialog_open(i), 1.5)
+            continue
         fair = lambda v: p / PRICE_SANITY <= v <= p * PRICE_SANITY
         if old and qty > 1 and not fair(old) and fair(old / qty):
             old = round(old / qty)                  # the list row showed the whole stack's price
@@ -3100,14 +3111,15 @@ def listing_loop(game, limit, cut, keep):
                      and difflib.SequenceMatcher(None, l["item"].lower(), name.lower()).ratio() >= 0.6]
             if whole:
                 old = whole[-1]
-        if old and fair(old) and others is not None and (others == 0 or old < others):
-            # already under every other seller: no lower (user request, 2026-12-11: "it should stop dropping", after a Gem
-            # Lizard Dagger went 828, 786, 746, 708, 672 in an hour on 2026-12-09 with the next seller at 872)
-            base = same = old
-            where = "taken off at %d, already the cheapest on the market (%s), going back up at the same price (%s)" % (
-                old, "nobody else selling one" if not others else "the next lowest is %d" % others, where)
-        elif old and fair(old):                 # never above where a fresh listing starts (a Retribution Ring of the
-            # kind that sells near 260 went back up at 381, off a price it got from the kind that sells near 520)
+        if old and (others or same):
+            # the market read: a listing taken off goes back up by it alone, under the current lowest by the user's margin,
+            # never off its own old price (user request, 2026-12-11: "it should stop dropping", after a Gem Lizard Dagger went
+            # 828, 786, 746, 708, 672 in an hour on 2026-12-09 with the next seller at 872; 2026-12-12: "i want u to
+            # list items under the current lowst market price by the margin i set")
+            where = "taken off at %d, listing again by the market (%s)" % (old, where)
+        elif old and fair(old):                 # the market did not read: the old way, never above where a fresh
+            # listing starts (a Retribution Ring of the kind that sells near 260 went back up at 381, off a price it got
+            # from the kind that sells near 520)
             base, where = min(old, base), "taken off at %d, listing again for less (%s)" % (old, where)
         elif old:                               # most likely a misread price: go by the game's guess, still listing it now
             where = "taken off at %d, too far from the game's guess of %d to go by, so %s" % (old, p, where)
@@ -3118,15 +3130,6 @@ def listing_loop(game, limit, cut, keep):
             wait_for(game, lambda i: not dialog_open(i), 1.5)
             continue
         gems = gems_set_in(img)
-        if not p / PRICE_SANITY <= base <= p * PRICE_SANITY:     # most likely a misread number: do not list it way off
-            print("  %s: %s but the game's guess is %d, too far apart to trust, passing over this item (hover popup in "
-                  "price_check.jpg)" % (name, where, p))
-            if hover is not None:
-                cv2.imwrite(os.path.join(HERE, "price_check.jpg"), hover)
-            tap("esc")
-            skip_cell(grid, r, c, "price check")
-            wait_for(game, lambda i: not dialog_open(i), 1.5)
-            continue
         target = same if same and base == same else new_price(base, cut)
         if value:
             where += ", vendor pays %d" % value
