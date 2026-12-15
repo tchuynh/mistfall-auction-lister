@@ -20,8 +20,11 @@ full while you play.
   in 15 minutes and is no longer the cheapest is taken down and put back up under the current lowest by your percent.
   One that is still the cheapest stays up, and every 2 hours it comes down to look at the market again; it never
   undercuts its own old price.
-- **Leaves your own listings alone.** Only listings the lister made itself are taken down. Anything you listed by hand
-  stays up.
+- **Leaves your own listings alone.** Only listings the lister made itself are repriced. Anything you listed by hand
+  stays up until it times out.
+- **Clears timed-out listings.** A listing that reads "Transaction timed out" can't sell any more and only holds a
+  slot, so it is taken down, whoever listed it. One of the lister's own goes back up at the current market price; one of
+  yours goes back to the warehouse, where it is treated like any other item.
 - **Keeps what you want to keep.** Three dropdowns of boxes hold the long lists. **Sell these items** has holy (red),
   legendary (gold), epic (purple), excellent (blue) and favorite (bookmarked) items. **Don't sell gems with these
   affixes** lists all 39 gem affixes: tick the ones to keep (12 are ticked to start), and a gem is kept only when every

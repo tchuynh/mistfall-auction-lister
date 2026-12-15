@@ -1973,7 +1973,10 @@ def stale_listings(game):
     percent cheaper (the user). Every row is read, as a new listing takes the place of one that sold rather than going to
     the bottom. One at the game's minimum or the vendor floor stays up, as listing it again would only lose the
     deposit. Only the lister's own listings come off (own_listing): what the user listed by hand, and any item the user keeps
-    (never_list), stays up, timed out or not (user request, 2026-11-27). With more listings than rows in view, the list is
+    (never_list), stays up (user request, 2026-11-27) until it times out. A row that reads "Transaction timed out." sells no
+    more and only holds a slot, so it comes off whoever listed it (user request, 2026-12-14: "make it delist transactions that
+    have timed out", with four of them in timed_out_rows.png); one the user listed goes back to the warehouse with no price
+    to go back up at, and is treated there as any other item. With more listings than rows in view, the list is
     scrolled to look below. It is also scrolled when the count above the list does not read: two peridots listed at
     13:47 sat below the six rows in view through the looks at 14:25 and 14:50 and came off only at 14:59, 72 minutes
     up, once everything above them had sold (2026-10-24). Each look says what it read, and leaves its last picture in
@@ -1998,12 +2001,13 @@ def stale_listings(game):
             if expired and made_long is None:
                 made_long = lister_listings(OWN_WITHIN_TIMED_OUT)
             listed_at = time.time() - age if left is not None else None
-            if never_list(item) or not own_listing(item, price, made_long if expired else made, listed_at):
+            own = not never_list(item) and own_listing(item, price, made_long if expired else made, listed_at)
+            if not own and not expired:
                 hand.add((item, price))
                 if (item, price) not in _hand_noted:
                     _hand_noted.add((item, price))
-                    print("  %s at %s%s is %s, leaving it up" % (
-                        item, price, " (timed out)" if expired else "",
+                    print("  %s at %s is %s, leaving it up" % (
+                        item, price,
                         "one you keep" if never_list(item) else
                         "not one the lister listed (its price did not read)" if not price else
                         "not one the lister listed (your own)"))
@@ -2014,7 +2018,9 @@ def stale_listings(game):
                 # the shop but listed in ah"
                 print("  %s at %s is %s, taking it off to sell to the shop" % (item, price, green))
             elif expired:
-                print("  %s at %s reads \"Transaction timed out\", taking it off to list again" % (item, price))
+                print("  %s at %s reads \"Transaction timed out\", taking it off %s" % (
+                    item, price, "to list again" if own else "(one you keep, back to the warehouse)" if never_list(item)
+                    else "(the user's own listing, back to the warehouse)"))
             elif age < STALE_AFTER:
                 due = min(due, STALE_AFTER - age)
                 continue
@@ -2038,7 +2044,7 @@ def stale_listings(game):
             else:
                 print("  %s at %s has been up %d minutes without selling, taking it off to list again for less" % (
                     item, price, age // 60))
-            if not delist_row(game, img, (bx, by), relist=not green):
+            if not delist_row(game, img, (bx, by), relist=own and not green):
                 print("  the Delist button did not take it off (picture in delist.jpg; the game refuses while the "
                       "warehouse is full), looking again in 10 minutes")
                 due, ok = 600, False
