@@ -28,13 +28,14 @@ full while you play.
 - **Keeps what you want to keep.** Three dropdowns of boxes hold the long lists. **Sell these items** has holy (red),
   legendary (gold), epic (purple), excellent (blue) and favorite (bookmarked) items. **Don't sell gems with these
   affixes** lists all 39 gem affixes: tick the ones to keep (12 are ticked to start), and a gem is kept only when every
-  affix on it is ticked. **Don't sell these items** holds keys, elixirs, soothing elixirs and the items it never lists.
+  affix on it is ticked (read off the item's popup, or off the gem's name when the popup doesn't show it). **Don't sell these items** holds keys, elixirs, soothing elixirs and the items it never lists.
   Boxes below them choose which colours of gear your character can wear are sold, jewelry included.
 - **Clears out junk.** Gray items, green (rare) items, and items with the Deft or Wealth affix, have their gems taken
   out and are sold to the shop instead of listed. A gray or green item the lister listed earlier is taken down and sold
   to the shop too. A big item that hides its cell's colour is still told apart by the strip above it, or by its
   popup reading Normal. The **Sell gray and green to shop** button goes through every warehouse page and sells all the gray and
-  green items at once, without hovering anything else.
+  green items at once, without hovering anything else. Gems are gray too, but never go to the shop for it: a gem goes
+  by the gem affix box (kept, or listed).
 - **Wastes no time on what it keeps.** Locked items (the chain mark) are passed over from the page picture alone. An
   item it kept, or one the game won't open a sale dialog for, is remembered by its picture, even over a restart, so it
   isn't looked at again until it changes or you change a box.
@@ -57,11 +58,12 @@ full while you play.
 | Gear your character can't wear (red X) | listed | always |
 | Gear your character can wear with a ticked affix | kept | Don't sell gems with these affixes (dropdown) |
 | Gems whose every affix is ticked | kept | Don't sell gems with these affixes (dropdown) |
+| Other gems, gray ones included | listed | Don't sell gems with these affixes (dropdown) |
 | Elixirs | kept | Don't sell these items: Elixirs |
 | Soothing elixirs | kept | Don't sell these items: Soothing elixirs |
 | Keys | listed | Don't sell these items: Keys |
 | Green (rare) items | sold to the shop | always; keys, elixirs and gems go by their own rules |
-| Gray items, and items with the Deft or Wealth affix | sold to the shop | always |
+| Gray items, and items with the Deft or Wealth affix | sold to the shop | always; gems are never sold for being gray |
 | Locked items (chain mark) | kept | always |
 | Rings, necklaces, amulets and pendants | by their colour, as gear | Sell gear your character can wear (gold and purple kept to start) |
 

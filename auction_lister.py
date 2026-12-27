@@ -870,21 +870,60 @@ def gem_tier(img, x, name=""):
     return 0 if words and (words[-1] in GEM_WORDS or words[-1].startswith("rh")) else None   # "Rhombus" is read cut short
 
 
-def kept_gem(affixes, tier):
+def gem_named(name):
+    """Whether this name is a gem's: its last word is a GEM_WORDS word, or any word but "gem" is (a name read in pieces
+    ends in a piece of an affix: "Sm Peridot iting", "Side Side Amethyst by"). Not the Gem Lizard Dagger."""
+    words = re.findall(r"[a-z]+", (name or "").lower())
+    return bool(words) and (words[-1] in GEM_WORDS or any(w in GEM_WORDS and w != "gem" for w in words))
+
+
+def name_affixes(name):
+    """The affixes a gem's name gives ("Aegis-Strife Agate": aegis and strife), each as the list names it, or None when
+    a word of the name is no affix the list knows ("Tenacious - Flawless Peridot", "Pursuit Amethyst") or nothing is
+    left. Pieces of one affix the name was read in are put back together ("Sto ic", "Sm Peridot iting", "Side Side ...
+    by"), and a word a letter off still counts (Iron Helm is Iron Helmet)."""
+    words = [w for w in re.findall(r"[a-z]+", (name or "").lower()) if w not in GEM_WORDS]
+    if not words:
+        return None
+    known = tuple(KEEP_GEM_AFFIXES) + tuple(SHOP_AFFIXES) + tuple(AFFIX_SAME)
+    bare = {k.replace(" ", ""): k for k in known}           # "Skypiercing" is Sky Piercer
+    found = {0: []}
+    for i in range(len(words)):
+        if i not in found:
+            continue
+        for j in range(i + 1, min(len(words), i + 3) + 1):
+            chunk = words[i:j]
+            hit = next((k for k in known if sorted(k.split()) == sorted(chunk)), None)
+            text = "".join(chunk)
+            close = difflib.get_close_matches(text, bare, 1, 0.8)
+            if not hit and close and abs(len(close[0]) - len(text)) <= 2:   # not one affix and a word more
+                hit = bare[close[0]]
+            if hit and j not in found:
+                found[j] = found[i] + [same_affix(hit)]
+    return found.get(len(words))
+
+
+def kept_gem(affixes, tier, name=""):
     """The affixes the user keeps this gem for, as text, or "" when it goes on as before (tier None: no gem). the user
     (2026-12-03): "the gem has to hold an affix that is checked. if the gem has any affix not in the checked list, then
     it gets sold": a gem stays only when every affix heading on it is ticked in the window's Don't sell gems box, so a
     Tier 2 gem with one ticked affix and one other is sold. (Before, one kept affix was enough unless a Tier 2 gem also
     had one outside KEEP_GEM_AFFIXES.) A heading read one letter off ("Stolc") still counts as the affix it is closest
     to, and one shorter than 4 letters is taken for a misread, as in unlisted_affix."""
-    if tier is None:
+    if tier is None and not gem_named(name):
         return ""
     heads = [same_affix(h.strip().lower()) for h in affixes if re.fullmatch(r"\s*[a-z][a-z ]{3,}", h, re.I)]   # "Distant Ward" too
     keep = keep_gem_affixes()
     names = [difflib.get_close_matches(h, keep, 1, 0.8) for h in heads]
-    if not heads or not all(names):
-        return ""
-    return " and ".join(n[0].title() for n in names)
+    if heads and all(names):
+        return " and ".join(n[0].title() for n in names)
+    # the user (2026-12-27): "why is lister selling my runes to shop?" When the popup's headings did not read, its name
+    # still says (Strife Agate, Dominion Moonstone x6 and Vitality Amethyst x2 went to the shop that way). Either one
+    # saying every affix is ticked keeps it: a gem kept by mistake is still in the warehouse, one sold is gone
+    names = [difflib.get_close_matches(a, keep, 1, 0.8) for a in name_affixes(name) or []]
+    if names and all(names):
+        return " and ".join(n[0].title() for n in names)
+    return ""
 
 
 def base_price(img, guess, average=None, name=""):
@@ -1294,7 +1333,8 @@ def gray_cell(img, r, c):
     """Whether this warehouse cell has the gray background the user sells to the shop ("make it sell to shop these gray
     items as well", gray_items.png): nearly colourless and dark round the item, white smoke in the bottom-left corner.
     Every other rarity is tinted (colour 20 and up round the item, the lighter gray of the potions included), and a
-    locked or empty cell is no item to sell. Measured from the user's eight: colour 3 to 4, brightness 23, smoke 36 to 40."""
+    locked or empty cell is no item to sell. Measured from the user's eight: colour 3 to 4, brightness 23, smoke 36 to 40.
+    Gems are gray too, and are never sold to the shop for it (user request, 2026-12-27): the callers leave them out."""
     x, y = GRID_X[c], GRID_Y[r]
     hsv = cv2.cvtColor(img[y - 40:y + 40, x - 38:x + 38], cv2.COLOR_BGR2HSV).astype(np.float32)
     ring = np.ones(hsv.shape[:2], bool)
@@ -2013,7 +2053,7 @@ def stale_listings(game):
                         "not one the lister listed (your own)"))
                 continue
             green = (green_row(img, bx, by) and green_name_ok(item) and "green (rare)") or (
-                gray_row(img, bx, by) and "gray (normal)")
+                gray_row(img, bx, by) and not gem_named(item) and "gray (normal)")
             if green:                           # user request, 2026-12-08: "sell green items to shop", "gray items not sold to
                 # the shop but listed in ah"
                 print("  %s at %s is %s, taking it off to sell to the shop" % (item, price, green))
@@ -2963,13 +3003,17 @@ def listing_loop(game, limit, cut, keep):
                 skip_cell(grid, r, c, "never list")
                 remember_kept(grid, r, c, name)
                 continue
-            keep_for = kept_gem(heads, gem_tier(shot, GRID_X[c], name))    # before the shop: a Deft one may be kept
+            tier = gem_tier(shot, GRID_X[c], name)
+            keep_for = kept_gem(heads, tier, name)    # before the shop: a Deft one may be kept
             if keep_for:
                 print("  %s: a gem with %s, kept, passing over it without opening it" % (name or "a gem", keep_for))
                 skip_cell(grid, r, c, "kept gem")
                 continue
             affix = affix or (shop_affix(name) if name else None)
-            shade = None if affix or not name else "gray" if gray_item(grid, r, c, hover, GRID_X[c]) else (
+            # a gem not kept goes up, gray or not (user request, 2026-12-27: "why is lister selling my runes to shop?"):
+            # the gray rule of 2026-12-08 is for gray items like the Charred Tarred Rope, not gems
+            gem = tier is not None or gem_named(name)
+            shade = None if affix or not name or gem else "gray" if gray_item(grid, r, c, hover, GRID_X[c]) else (
                 "green (rare)" if green_item(grid, r, c, hover, GRID_X[c], name) else None)
             if name and (affix or shade):
                 print("  %s: %s, selling it to the shop without opening it" % (name, "a %s affix" % affix.title() if affix else shade))
@@ -3067,14 +3111,15 @@ def listing_loop(game, limit, cut, keep):
                     name, other))
             if kept is False:
                 print("  %s: jewelry of a colour whose Sell box is ticked, so it goes on" % name)
-            keep_for = kept_gem(heads, gem_tier(shot, GRID_X[c], name))    # the popup gave no name, the dialog does
+            tier = gem_tier(shot, GRID_X[c], name)
+            keep_for = kept_gem(heads, tier, name)    # the popup gave no name, the dialog does
             if keep_for:
                 print("  %s: a gem with %s, kept, passing over it" % (name, keep_for))
                 skip_cell(grid, r, c, "kept gem")
                 close_list(game)
                 continue
             affix = affix or shop_affix(name)
-            shade = None if affix else "gray" if gray_cell(grid, r, c) else (
+            shade = None if affix or tier is not None or gem_named(name) else "gray" if gray_cell(grid, r, c) else (
                 "green (rare)" if green_item(grid, r, c, name=name) else None)
             if affix or shade:                      # the user's call: these go to the shop, never up
                 print("  %s: %s, selling it to the shop instead" % (name, "a %s affix" % affix.title() if affix else shade))
@@ -4388,6 +4433,9 @@ def shop_sweep(game, gray_only=False):
                     if green_one and not green_name_ok(name):
                         print("  a key, elixir or gem goes by its own box, not to the shop for being green, leaving it")
                         continue
+                    if gray_one and (gem_named(name) or gem_tier(hover, x, name) is not None):
+                        print("  a gem goes up or is kept by the gem affix box, never to the shop for being gray, leaving it")
+                        continue
                     colour = kept_colour(page, r, c, name, popup_gear(hover, x))
                     if colour:
                         print("  %s gear your character can wear, its Sell box is unticked, leaving it" % colour)
@@ -4396,7 +4444,7 @@ def shop_sweep(game, gray_only=False):
                     if ticked:
                         print("  gear your character can wear with %s, ticked in the affix list, leaving it" % ticked)
                         continue
-                    keep_for = kept_gem(popup_affixes(hover, x), gem_tier(hover, x, name))
+                    keep_for = kept_gem(popup_affixes(hover, x), gem_tier(hover, x, name), name)
                     if keep_for:
                         print("  a gem with %s, kept, leaving it" % keep_for)
                         continue
